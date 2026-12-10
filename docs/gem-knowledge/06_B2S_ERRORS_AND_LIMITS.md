@@ -38,7 +38,7 @@
 | 次接続のないブロックの下へ命令 | validateConnectionsのnext検査。forever/stop等の形に注意 |
 | ID重複・メタコメントJSON破損 | bridge.jsで拒否。新規生成で既存IDを複製しない |
 | 検証後のコード・対象・作品変更 | STALE_PREVIEW。再検証してから反映 |
-| 20万文字超・3000ブロック超 | prepareGraphのTOO_LARGE。3000はshadowも含む生成グラフ数 |
+| 150万文字超・6000ブロック超 | prepareGraphのTOO_LARGE。6000はshadowも含む生成グラフ数 |
 | 反映前の自動保存失敗 | BACKUP_FAILED。作品と草稿を保存し空き容量確認 |
 
 ## 検証が通っても正しいとは限らない条件

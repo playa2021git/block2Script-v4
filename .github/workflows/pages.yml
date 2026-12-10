@@ -34,6 +34,7 @@ jobs:
           node stretch3-base/brand.test.mjs
           node stretch3-base/student-editing.test.mjs
           node stretch3-base/pages-smoke.test.mjs
+          node stretch3-base/long-script.test.mjs
           node stretch3-base/correspondence.test.mjs
           node stretch3-base/chromebook-priority-a.test.mjs
           node stretch3-base/recovery.test.mjs

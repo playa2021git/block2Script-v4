@@ -82,7 +82,7 @@ export function studentError(error,dslName,{isExtensionLoaded}={}){
   reason=message.replace(/^\d+行目:\s*/,'');
   next=error.suggestions?.length?`「${error.argument}」の修正候補: ${error.suggestions.map(name=>'「'+name+'」').join('、')}。使える引数と照合して修正し、もう一度「検証」を押してください。`:error.code==='SCRIPT_SYNTAX'?'表示された位置の括弧・引用符・カンマを確認し、修正してからもう一度「検証」を押してください。':'上記の命令・引数・選択肢に合わせてコードを修正し、もう一度「検証」を押してください。';
  }
- else if(error.code==='TOO_LARGE'){reason='一度に反映するコードやブロックの量が多すぎます。';next='コードを小さく分けてから、もう一度検証してください。';}
+ else if(error.code==='TOO_LARGE'){reason=message+'。';next='コードを小さく分けてから、もう一度検証してください。';}
  else if(error.code==='UNKNOWN_OPCODE'){
   const extension=extensionPolicies.find(info=>typeof error.opcode==='string'&&error.opcode.startsWith(info.id+'_'));
   if(extension&&isExtensionLoaded?.(extension.id)===false){
