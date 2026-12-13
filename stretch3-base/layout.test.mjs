@@ -25,15 +25,28 @@ try {
     await page.waitForFunction(()=>document.querySelector('#signal').textContent.includes('仮想'));
     for (const angle of [0,90,180]) {
         await page.evaluate(ANGLE=>runtime._primitives.microbitMore_setServo({PIN:'0',ANGLE},{}),angle);
-        await page.waitForFunction(value=>document.querySelector('#degrees').textContent === value,angle+'°');
-        assert.ok(await page.locator('#servo').isVisible());
+        await page.waitForFunction(value=>document.querySelector('#port0 output').textContent === value,angle+'°');
+        assert.ok(await page.locator('#port0 .servo').isVisible());
     }
-    await page.selectOption('#part','pir');
+    await page.selectOption('#part0','pir');
     const high = ()=>page.evaluate(()=>runtime._primitives.microbitMore_isPinHigh({PIN:'0'},{}));
     assert.equal(await high(),false);
-    await page.click('#pir');
+    await page.click('#port0 .pir');
     assert.equal(await high(),true);
-    await page.selectOption('#part','none');
+    await page.evaluate(async()=>{
+        const ops = runtime._primitives;
+        if (ops.microbitMore_isPinHigh({PIN:'0'},{})) {
+            await ops.microbitMore_setServo({PIN:'1',ANGLE:30},{});
+            await ops.microbitMore_setServo({PIN:'2',ANGLE:150},{});
+        }
+    });
+    await page.waitForFunction(()=>document.querySelector('#port2 output').value === '150°');
+    assert.equal(await page.locator('#port1 output').innerText(),'30°');
+    assert.equal(await page.locator('#wiring path').count(),9);
+    await page.selectOption('#part0','none');
+    assert.equal(await page.locator('#port2 output').innerText(),'150°');
+    await page.selectOption('#part1','none');
+    await page.selectOption('#part2','none');
     assert.equal(await high(),false);
     await page.waitForSelector('#wiring',{state:'hidden'});
     for (const size of ['大','中','小']) {

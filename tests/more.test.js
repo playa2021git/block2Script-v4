@@ -22,12 +22,12 @@ test('simulator isolates output and new physical sessions require fresh state an
     const board = attachMore({runtime,stopAll(){stops++;}},device,()=>{});
     board.simulate();
     await device.setPinServo(0,180);
-    assert.equal(board.port.angle,180);
-    board.selectPart('pir');
-    board.port.motion = true;
+    assert.equal(board.ports[0].angle,180);
+    board.selectPart(0,'pir');
+    board.ports[0].motion = true;
     assert.equal(device.readDigitalLevel(0),1);
     assert.equal(device.readDigitalLevel(1),0);
-    board.selectPart('none');
+    board.selectPart(0,'none');
     assert.equal(device.readDigitalLevel(0),0);
     board.press('B',true);
     assert.ok(device.isButtonPressed('B'));
@@ -58,4 +58,28 @@ test('simulator isolates output and new physical sessions require fresh state an
     board.simulate();
     device.sendCommandSet([{}]);
     assert.equal(writes.length,1);
+});
+
+test('all 64 assignments isolate virtual inputs and servo angles', async()=>{
+    const device = {};
+    for (const method of ['readLightLevel','readTemperature','isButtonPressed','displayPixels',
+        'setPinServo','readDigitalLevel','sendCommandSet','sendCommand','scan','updateState']) {
+        device[method] = ()=>assert.fail('unexpected hardware access: '+method);
+    }
+    const board = attachMore({runtime:new EventEmitter(),stopAll(){}},device,()=>{});
+    board.simulate();
+    const choices = ['auto','servo','pir','none'];
+    for (let combination=0; combination<64; combination++) {
+        const parts = [0,1,2].map(pin=>choices[(combination >> (2*pin)) & 3]);
+        parts.forEach((part,pin)=>board.selectPart(pin,part));
+        await Promise.all(parts.map((_,pin)=>device.setPinServo(pin,pin*90)));
+        parts.forEach((part,pin)=>{
+            assert.equal(board.ports[pin].angle,['auto','servo'].includes(part) ? pin*90 : null);
+            board.ports[pin].motion = true;
+            for (let input=0;input<3;input++) {
+                assert.equal(device.readDigitalLevel(input),Number(input===pin && part==='pir'));
+            }
+            board.ports[pin].motion = false;
+        });
+    }
 });

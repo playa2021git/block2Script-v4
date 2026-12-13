@@ -38,47 +38,80 @@ export function setupLayouts(native) {
         <button>A</button><div id="leds">${'<span><i></i></span>'.repeat(25)}</div><button>B</button></div>
       <section id="accessory" hidden>
         <div id="wiring" hidden>
-          <svg viewBox="0 0 400 88" role="img" aria-label="P0 信号 紫、3V 電源 赤、GND 青">
-            <g fill="none" stroke-width="5" stroke-linecap="round">
-              <path stroke="#d1a0ff" d="M22 0 V23 C22 61 185 25 185 72 V88"/>
-              <path stroke="#ff636b" d="M289 0 V23 C289 53 200 36 200 72 V88"/>
-              <path stroke="#55cafa" d="M378 0 V23 C378 67 215 35 215 72 V88"/>
-            </g>
-            <path stroke="#080e19" stroke-width="11" d="M22 0v18 M289 0v18 M378 0v18 M181 80h38"/>
-          </svg>
-          <div id="servo" hidden><div class="motor"><div class="arm"></div></div>
-            <output id="degrees"></output></div>
-          <button id="pir" hidden aria-pressed="false"><span></span><b></b></button>
+          <svg viewBox="0 0 400 106" aria-label="信号、3V 電源 赤、GND 青" role="img"></svg>
+          <div id="devices"></div>
         </div>
-        <label>P0 <select id="part">
-          <option value="auto">自動（サーボ）</option><option value="servo">サーボモーター</option>
-          <option value="pir">人感センサー</option><option value="none">取り外す</option>
-        </select></label>
+        <div id="parts"></div>
       </section>
       <label>明るさ <output></output><input type="range" min="0" max="255"></label>
       <label>温度 <output></output><input type="range" min="-20" max="60"></label>
       <small id="notice"></small>`;
     let board;
-    $('#part').onchange = event => board.selectPart(event.target.value);
-    $('#pir').onclick = () => {
-        if (board.mode === 'virtual') board.port.motion = !board.port.motion;
-    };
-    let lastPort;
-    function renderPort(virtual) {
-        const {part,angle,motion} = board.port;
-        const state = [virtual,part,angle,motion].join('/');
-        if (state === lastPort) return;
-        lastPort = state;
+    const signalPins = [22,111,200];
+    const colors = ['#d1a0ff','#ffca60','#5ae4b3'];
+    const devices = signalPins.map((_,pin)=>{
+        const label = document.createElement('label');
+        label.innerHTML = 'P'+pin+' <select id="part'+pin+'"><option value="auto">自動（サーボ）</option>'+
+            '<option value="servo">サーボモーター</option><option value="pir">人感センサー</option>'+
+            '<option value="none">取り外す</option></select>';
+        $('#parts').append(label);
+        const select = label.querySelector('select');
+        select.onchange = ()=>board.selectPart(pin,select.value);
+        const item = document.createElement('div');
+        item.id = 'port'+pin;
+        item.hidden = true;
+        item.innerHTML = '<div class="servo"><div class="motor"><div class="arm"></div></div>'+
+            '<output></output></div><button class="pir" aria-label="P'+pin+' 人感センサー"><span></span><b></b></button>'+
+            '<strong style="color:'+colors[pin]+'">P'+pin+'</strong>';
+        $('#devices').append(item);
+        const pir = item.querySelector('.pir');
+        pir.onclick = ()=>{
+            const port = board.ports[pin];
+            if (board.mode === 'virtual' && port.part === 'pir') port.motion = !port.motion;
+        };
+        return {item,select,pir};
+    });
+    let connections;
+    function renderPorts(virtual) {
         $('#accessory').hidden = !virtual;
-        $('#part').value = part;
-        const servo = part === 'servo' || (part === 'auto' && angle !== null);
-        $('#wiring').hidden = !servo && part !== 'pir';
-        $('#servo').hidden = !servo;
-        $('#pir').hidden = part !== 'pir';
-        $('.arm').style.transform = 'rotate('+((angle ?? 90)-90)+'deg)';
-        $('#degrees').textContent = (angle ?? 90)+'°';
-        $('#pir').setAttribute('aria-pressed',motion);
-        $('#pir b').textContent = motion ? '人あり · HIGH' : '人なし · LOW';
+        if (!virtual) return;
+        const active = [];
+        board.ports.forEach(({part,angle,motion},pin)=>{
+            const {item,select,pir} = devices[pin];
+            if (select.value !== part) select.value = part;
+            const sensor = part === 'pir';
+            item.hidden = !(sensor || part === 'servo' || (part === 'auto' && angle !== null));
+            if (item.hidden) return;
+            active.push(pin);
+            item.querySelector('.servo').hidden = sensor;
+            pir.hidden = !sensor;
+            if (sensor) {
+                if (pir.getAttribute('aria-pressed') !== String(motion)) {
+                    pir.setAttribute('aria-pressed',motion);
+                    pir.querySelector('b').textContent = motion ? '人あり' : '人なし';
+                }
+            } else {
+                const output = item.querySelector('output');
+                const degrees = angle ?? 90;
+                if (output.value !== degrees+'°') {
+                    item.querySelector('.arm').style.transform = 'rotate('+(degrees-90)+'deg)';
+                    output.value = degrees+'°';
+                }
+            }
+        });
+        if (connections === active.join()) return;
+        connections = active.join();
+        $('#wiring').hidden = !active.length;
+        $('#wiring svg').innerHTML = active.map((pin,index)=>{
+            const center = 400*(index+0.5)/active.length;
+            return [signalPins[pin],289,378].map((start,wire)=>{
+                const end = center+(wire-1)*13;
+                const bend = 22+index*13+wire*5;
+                const color = [colors[pin],'#ff636b','#55cafa'][wire];
+                return '<path fill="none" stroke="'+color+'" stroke-width="5" d="M'+start+
+                    ' 0 V12 C'+start+' '+bend+' '+end+' '+bend+' '+end+' 92 V106"/>';
+            }).join('');
+        }).join('');
     }
     let view = 1;
     const names = ['① 標準','② Scratch','③ 比較','④ Script','⑤ ブロック＋基板','⑥ Script＋基板'];
@@ -190,7 +223,7 @@ export function setupLayouts(native) {
         }
         board.poll();
         const virtual = board.mode === 'virtual';
-        renderPort(virtual);
+        renderPorts(virtual);
         const label = labels[board.mode];
         if ($('#signal').textContent !== label) {
             $('#signal').textContent = $('#link').textContent = label;

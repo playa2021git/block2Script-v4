@@ -4,12 +4,9 @@ export function attachMore(vm, device, paint) {
     for (const key of ['readLightLevel','readTemperature','isButtonPressed','displayPixels',
         'setPinServo','readDigitalLevel','sendCommandSet','sendCommand','scan','updateState']) original[key] = device[key].bind(device);
     const board = {mode:'idle', light:128, temperature:24, pressed:new Set()};
-    const port = {part:'auto', angle:null, motion:false};
-    board.port = port;
-    board.selectPart = part => {
-        port.part = part;
-        port.angle = null;
-        port.motion = false;
+    board.ports = Array.from({length:3},()=>({part:'auto',angle:null,motion:false}));
+    board.selectPart = (pin,part) => {
+        board.ports[pin] = {part,angle:null,motion:false};
     };
     let generation = 0;
     let armed = false;
@@ -26,7 +23,7 @@ export function attachMore(vm, device, paint) {
         generation++;
         armed = false;
         board.mode = mode;
-        board.selectPart('auto');
+        board.ports.forEach((_,pin)=>board.selectPart(pin,'auto'));
         board.pressed.clear();
         paint(Array(25).fill(0));
         vm.stopAll();
@@ -79,14 +76,16 @@ export function attachMore(vm, device, paint) {
         ? original.sendCommand(command) : Promise.resolve();
     device.setPinServo = (pin, angle, ...args) => {
         if (!virtual()) return original.setPinServo(pin, angle, ...args);
-        if (pin === 0 && (port.part === 'auto' || port.part === 'servo')) {
+        const port = board.ports[pin];
+        if (port && (port.part === 'auto' || port.part === 'servo')) {
             port.angle = angle;
         }
         return new Promise(resolve => setTimeout(resolve, 30));
     };
     device.readDigitalLevel = pin => {
         if (!virtual()) return original.readDigitalLevel(pin);
-        return Number(pin === 0 && port.part === 'pir' && port.motion);
+        const port = board.ports[pin];
+        return Number(port?.part === 'pir' && port.motion);
     };
     device.displayPixels = (matrix, util) => {
         if (virtual()) {
