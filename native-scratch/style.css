@@ -9,3 +9,34 @@
 .b2s-code-correspondence{background:#123fa0;color:#fff !important;outline:2px solid #65b5ff;box-shadow:0 0 7px #1687ff;border-radius:3px;transition:background-color .15s}
 
 #preview{max-height:35vh;overflow:auto}#preview p{margin:6px 0}#preview ul{margin:4px 0;padding-left:22px}
+
+#views {display:flex;align-items:center;gap:4px}
+#views button, #sprite {white-space:nowrap;font-size:13px}
+#sprite {max-width:115px}
+#layouts div {display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+#layouts span {display:flex;gap:3px;margin:8px 0}
+#layouts b {flex:1;background:#674aac;padding:24px 5px;border-radius:4px}
+#layouts b:last-child {background:#146965}
+#views form {margin-top:16px;text-align:right}
+body[data-view="3"] #panel {width:50%!important}
+body[data-view="3"] #scratch-frame,body[data-view="5"] #scratch-frame {min-width:0}
+body[data-view="4"] #scratch-frame {flex:0 0 510px;min-width:0;order:1}
+body[data-view="6"] #scratch-frame {position:absolute;left:-1500px;width:1024px;height:650px;visibility:hidden}
+body:is([data-view="4"],[data-view="6"]) #panel {flex:1;max-width:none}
+#board {padding:12px;max-width:40vw;text-align:center;overflow:auto;background:#19273b;container-type:inline-size}
+#sizes {margin:12px}
+#sizes [aria-pressed=true],.pcb button.pressed {background:#7350bf;color:white}
+#signal {width:100%}
+.pcb {display:flex;align-items:center;justify-content:space-evenly;background:#10131b;border-radius:12px;border-bottom:12px dashed #eac064;margin:20px 0;padding:18% 0;touch-action:none}
+.pcb button {padding:0;width:20%;aspect-ratio:1;border-radius:50%;background:#45475a;font-weight:bold;opacity:1}
+#leds {display:grid;grid-template-columns:repeat(5,1fr);gap:4%;width:48%;aspect-ratio:1}
+#leds i {background:#ff3953;border-radius:20%;opacity:.12}
+#board label {display:block;margin:16px 0}
+#board input {width:100%;accent-color:#b999ff}
+#board small {color:#c6d4e9}
+@media(max-width:1250px){header{gap:4px;padding:0 4px}header button{padding:5px;font-size:12px}header .actions{gap:3px}}
+#views [hidden],header [hidden],#resize[hidden] {display:none!important}
+body[data-view="3"] #independent {display:none}
+@media(max-width:1150px){#independent,.brand {display:none}}
+body.compact #panel {width:calc(50% - 90px)!important}
+body.compact #sizes {display:none}

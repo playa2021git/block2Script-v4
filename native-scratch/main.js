@@ -1,3 +1,4 @@
+import {setupLayouts} from './layout.js';
 import './style.css';
 import {extensionRegistry,loadedExtensions} from './extension-registry.js';
 import {buildSpecification,buildRepairRequest,diagnoseEnvironment} from './lesson-tools.js';
@@ -199,6 +200,7 @@ window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==
  const connectedNative=native,emitWorkspace=vm.emitWorkspaceUpdate;
  vm.emitWorkspaceUpdate=function(...args){return withWorkspaceReferenceIds(this,connectedNative.getController()?.workspace,()=>emitWorkspace.apply(this,args));};
  installRecovery();
+ setupLayouts(native);
  const changed=()=>{
   if(updating)return;
   if(preview&&vm.editingTarget?.id!==currentId)invalidatePreview();

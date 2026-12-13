@@ -1,0 +1,19 @@
+# 学習画面と仮想基板の開発版
+
+標準、Scratch、比較、Script は常時利用可能。Microbit More の読み込み後にブロック＋基板、Script＋基板が加わる。比較では「基板」で小サイズを併用できる。表示変更は接続先を変更しない。表示番号だけをブラウザーに保存する。標準へはメニューの①で戻る。
+
+## 設計判断
+
+- [MakeCode の表示](https://github.com/microsoft/pxt-microbit/blob/master/sim/visuals/microbit.ts) は runtime.board、時計、環境変数を参照する。[DalBoard](https://github.com/microsoft/pxt-microbit/blob/master/sim/dalboard.ts) は [PXT の CoreBoard とイベントバス](https://github.com/microsoft/pxt/blob/master/pxtsim/runtime.ts) に依存する。[LED 状態](https://github.com/microsoft/pxt-microbit/blob/master/sim/state/ledmatrix.ts) は内部画像を使い、[共通ボタン](https://github.com/microsoft/pxt-common-packages/blob/master/libs/buttons/sim/buttons.ts) は押下時間や連続クリックも管理する。分離には時計、画像、イベント、描画更新の置換が必要。今回は既存 VM と CSS、25 個の LED 要素で描画し、PXT のコード、ロゴ、基板画像を取り込まない。
+- [Microbit More](https://github.com/microbit-more/mbit-more-v2/tree/7d7b216ac046f03472cfe5de267ca7db9ae0e877/src/vm/extensions/block) の index.js が行列文字列を変換し、ボタン時刻の変化を検出する。microbit-more.js が BLE またはシリアルで状態を取得し、表示を2コマンドに分ける。B2S は登録済み peripheral のメソッドで分岐する。明るさは内部 0〜255、ブロック表示は 0〜100%。SB3 に独自フィールドを追加しない。
+- 既存の AGPL-3.0 配布手順と Microbit More の MIT 表示を維持する。商標は対応機種の説明用。公開時には変更版の対応ソース、第三者表示とブランド利用条件を再確認する。
+
+## 検証と制約
+
+仮想のみを選び、A が押されたときに行列を表示する作品で確認する。小・中・大で接続表示を確認する。実機では接続、最初の状態取得、緑の旗の順で出力を許可する。同期表示は状態データの受信に基づく。LED は送信指示の表示で、点灯の読み戻しは行わない。切断後の実機に残った出力は解除を保証できない。
+
+実機試験では BLE と USB それぞれで切断、再接続、送信途中の切り替え、センサー更新、停止を確認する。仮想の長押し、文字スクロール、端子、音、加速度、接続イベントの完全再現は今後の対象。既存の接続判定は物理接続を表す。GUI の CSS クラスと peripheral 内部 API は上流更新時に要検証。
+
+## 復帰
+
+改修前のコミットは 1f5de5fe6a85cd121178310c969f26665d0d7560。作品は事前に SB3 で保存する。作業ツリーがクリーンな状態で git switch rollback/before-layouts を実行する。生成済み GUI は Git 管理外なので README の npm run setup:upstream、npm run setup:gui、npm run build:pages で再生成する。開発再開時は git switch dev/learning-layouts で戻り、同様に再生成する。

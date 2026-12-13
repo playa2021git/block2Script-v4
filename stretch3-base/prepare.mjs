@@ -63,6 +63,7 @@ await cp(resolve(more,'src/gui/lib/libraries/extensions/entry/index-stretch3.jsx
 // format-message expects 'default', whereas React Intl expects 'defaultMessage'.
 const moreEntryPath=resolve(gui,'src/lib/libraries/extensions/microbitMore/index.jsx');
 let moreEntry=await readFile(moreEntryPath,'utf8');
+moreEntry=moreEntry.replace('launchPeripheralConnectionFlow: true','launchPeripheralConnectionFlow: false');
 moreEntry=moreEntry.replaceAll('defaultMessage:', 'default:').replace("'MicroBit More'", "'micro:bit More'").replace("'Play with all functions of micro:bit.'", "'micro:bitのセンサーやLEDなど、さまざまな機能を使います。'").replace("'Connecting'", "'接続しています…'");
 await writeFile(moreEntryPath,moreEntry);
 await patch('node_modules/scratch-vm/src/extension-support/extension-manager.js','// Block2Script Stretch3 builtins',text=>text.replace('class ExtensionManager {',"// Block2Script Stretch3 builtins\nbuiltinExtensions.microbitMore = () => {const extension = require('../extensions/microbitMore/microbitMore.mjs').blockClass; extension.formatMessage = require('format-message'); return extension;};\nclass ExtensionManager {"));

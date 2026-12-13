@@ -1,0 +1,63 @@
+import {chromium} from './qa/node_modules/playwright/index.mjs';
+import assert from 'node:assert/strict';
+const browser = await chromium.launch({executablePath:process.env.BLOCK2SCRIPT_BROWSER});
+try {
+    const page = await browser.newPage({viewport:{width:1366,height:768}});
+    const errors = [];
+    page.on('pageerror',error=>errors.push(error.message));
+    page.setDefaultTimeout(10000);
+    await page.goto(process.env.BLOCK2SCRIPT_TEST_URL || 'http://127.0.0.1:5175/block2script/');
+    await page.waitForSelector('#choose');
+    const pick = async id=>{
+        await page.click('#choose');
+        await page.locator('#layouts div button').nth(id-1).click();
+        await page.waitForSelector('body[data-view="'+id+'"]');
+    };
+    await pick(3);
+    await page.evaluate(async ()=>{
+        const native = document.querySelector('iframe').contentWindow.scratchNative;
+        window.runtime = native.vm.runtime;
+        await native.stretch.load('microbitMore');
+    });
+    await page.waitForSelector('#link');
+    await pick(5);
+    await page.click('#simulate');
+    await page.waitForFunction(()=>document.querySelector('#signal').textContent.includes('仮想'));
+    for (const size of ['大','中','小']) {
+        await page.getByRole('button',{name:size,exact:true}).click();
+        assert.ok(await page.locator('#signal').isVisible());
+    }
+    await page.locator('#board input').first().fill('255');
+    assert.equal(await page.evaluate(()=>runtime._primitives.microbitMore_getLightLevel({},{})),100);
+    await page.evaluate(()=>{
+        const {blocks} = runtime.getEditingTarget();
+        function block(id,opcode,parent,next,values) {
+            const inputs = {};
+            for (const [name,value] of Object.entries(values)) {
+                const child = id+name;
+                blocks.createBlock({id:child,opcode:'text',parent:id,next:null,inputs:{},
+                    fields:{TEXT:{name:'TEXT',value}},shadow:true,topLevel:false});
+                inputs[name] = {name,block:child,shadow:child};
+            }
+            blocks.createBlock({id,opcode,parent,next,inputs,fields:{},shadow:false,topLevel:!parent,x:10,y:10});
+        }
+        block('hat','microbitMore_whenButtonEvent',null,'led',{NAME:'A',EVENT:'DOWN'});
+        block('led','microbitMore_displayMatrix','hat',null,{MATRIX:'1000000000000000000000000'});
+        document.querySelector('iframe').contentWindow.scratchNative.vm.emitWorkspaceUpdate();
+    });
+    await page.click('#run');
+    await page.locator('.pcb button').first().click();
+    await page.waitForFunction(()=>document.querySelector('#leds i').style.opacity === '1');
+    assert.ok(await page.evaluate(()=>runtime.peripheralExtensions.microbitMore.buttonEvents.A.CLICK));
+    assert.equal(await page.locator('#leds i').first().evaluate(el=>el.style.opacity),'1');
+    assert.equal(await page.evaluate(()=>runtime._primitives.microbitMore_getTemperature({},{})),24);
+    for (const id of [6,4,2,3,1]) {
+        await pick(id);
+        assert.equal(await page.evaluate(()=>document.body.scrollWidth),1366);
+        if (id === 3) assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument
+            .querySelector('[class*="gui_editor-wrapper_"]').offsetWidth),683);
+    }
+    assert.deepEqual(errors,[]);
+} finally {
+    await browser.close();
+}
