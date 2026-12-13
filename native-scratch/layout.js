@@ -32,10 +32,10 @@ export function setupLayouts(native) {
       <button id="signal"></button>
       <div class="pcb">
         <div class="components" aria-hidden="true">
-          <span class="touch-pad"></span><span class="mic">MIC</span>
+          <span class="usb"></span><span class="touch-pad"></span><span class="mic"></span>
           <div class="pins">${['0','1','2','3V','GND'].map(pin=>'<b>'+pin+'</b>').join('')}</div>
         </div>
-        <button>A</button><div id="leds">${'<i></i>'.repeat(25)}</div><button>B</button></div>
+        <button>A</button><div id="leds">${'<span><i></i></span>'.repeat(25)}</div><button>B</button></div>
       <label>明るさ <output></output><input type="range" min="0" max="255"></label>
       <label>温度 <output></output><input type="range" min="-20" max="60"></label>
       <small id="notice"></small>`;
@@ -101,7 +101,6 @@ export function setupLayouts(native) {
     };
     const sizes = [...dock.querySelectorAll('#sizes button')];
     sizes.forEach((button,index)=>button.onclick = ()=>{
-        dock.classList.toggle("large",index === 2);
         dock.style.width = ['180px','300px','420px'][index];
         sizes.forEach(item=>item.setAttribute('aria-pressed',item===button));
         frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('resize'));
@@ -143,7 +142,7 @@ export function setupLayouts(native) {
         }
         if (!device) return;
         if (!board) {
-            board = attachMore(vm,device,values=>dots.forEach((dot,i)=>dot.style.opacity=0.12+0.88*(values[i]||0)/255));
+            board = attachMore(vm,device,values=>dots.forEach((dot,i)=>dot.style.opacity=(values[i]||0)/255));
             $('#link').hidden = false;
             $('#compact').hidden = view !== 3;
             for (const item of document.querySelectorAll('#layouts button')) item.hidden = false;

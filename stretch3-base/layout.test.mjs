@@ -26,7 +26,10 @@ try {
     for (const size of ['大','中','小']) {
         await page.getByRole('button',{name:size,exact:true}).click();
         assert.ok(await page.locator('#signal').isVisible());
-        assert.equal(await page.locator('.pins').isVisible(),size === '大');
+        assert.equal(await page.locator('.pins b:visible').count(),5);
+        assert.equal(await page.locator('#leds i:visible').count(),25);
+        await page.locator('.pcb button').last().click();
+        assert.ok(await page.evaluate(()=>runtime.peripheralExtensions.microbitMore.buttonEvents.B.CLICK));
     }
     await page.locator('#board input').first().fill('255');
     assert.equal(await page.evaluate(()=>runtime._primitives.microbitMore_getLightLevel({},{})),100);
