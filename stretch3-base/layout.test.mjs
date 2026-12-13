@@ -26,6 +26,7 @@ try {
     for (const size of ['大','中','小']) {
         await page.getByRole('button',{name:size,exact:true}).click();
         assert.ok(await page.locator('#signal').isVisible());
+        assert.equal(await page.locator('.pins').isVisible(),size === '大');
     }
     await page.locator('#board input').first().fill('255');
     assert.equal(await page.evaluate(()=>runtime._primitives.microbitMore_getLightLevel({},{})),100);
@@ -45,6 +46,7 @@ try {
         block('led','microbitMore_displayMatrix','hat',null,{MATRIX:'1000000000000000000000000'});
         document.querySelector('iframe').contentWindow.scratchNative.vm.emitWorkspaceUpdate();
     });
+    await page.getByRole('button',{name:'大',exact:true}).click();
     await page.click('#run');
     await page.locator('.pcb button').first().click();
     await page.waitForFunction(()=>document.querySelector('#leds i').style.opacity === '1');
