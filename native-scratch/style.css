@@ -128,3 +128,28 @@ body.compact #sizes {display:none}
     transform:translateY(.8cqw);background:radial-gradient(circle,#117369 35%,#b5e9de 40%);
     box-shadow:0 0 3cqw #52fbd6;
 }
+
+#accessory {margin-top:-20px}
+#wiring svg {display:block;width:100%;overflow:visible;position:relative}
+#accessory label {margin:10px 0;font-weight:600}
+#part {max-width:80%;padding:5px;border-radius:6px;color:white;background:#26374f;border:1px solid #627796}
+.motor {
+    position:relative;margin:auto;width:clamp(48px,22cqw,76px);aspect-ratio:4/5;
+    border-radius:5%;background:linear-gradient(90deg,#1259be,#248bff 35%,#1352bc);
+    border-top:8px solid #56b5ff;box-shadow:inset 0 -8px #143f9c;
+}
+.motor::before {
+    content:'';position:absolute;inset:8% 6% auto;aspect-ratio:1;
+    border-radius:50%;background:#123b98;box-shadow:0 0 0 2px #589ffb;
+}
+.arm {
+    position:absolute;left:35%;top:33%;height:28%;width:108%;border-radius:40% 60% 60% 40%;
+    background:linear-gradient(#fff,#c7d1dd);box-shadow:0 2px 4px #061e57;
+    transform-origin:14% 50%;transition:transform .22s ease-out;
+}
+.arm::before {content:'';position:absolute;left:7%;top:27%;width:14%;aspect-ratio:1;border-radius:50%;background:#58657a}
+#degrees {display:block;margin-top:clamp(18px,8cqw,28px);font-weight:700}
+#pir {background:#136451;border:2px solid #49a887;min-width:110px}
+#pir span {display:block;margin:0 auto 5px;width:48px;height:38px;border-radius:50% 50% 35% 35%;background:radial-gradient(white,#bacfd7)}
+#pir[aria-pressed=true] span {background:#baffcf;box-shadow:0 0 14px #67ffab}
+@media(prefers-reduced-motion:reduce){.arm{transition:none}}

@@ -23,6 +23,19 @@ try {
     await pick(5);
     await page.click('#simulate');
     await page.waitForFunction(()=>document.querySelector('#signal').textContent.includes('仮想'));
+    for (const angle of [0,90,180]) {
+        await page.evaluate(ANGLE=>runtime._primitives.microbitMore_setServo({PIN:'0',ANGLE},{}),angle);
+        await page.waitForFunction(value=>document.querySelector('#degrees').textContent === value,angle+'°');
+        assert.ok(await page.locator('#servo').isVisible());
+    }
+    await page.selectOption('#part','pir');
+    const high = ()=>page.evaluate(()=>runtime._primitives.microbitMore_isPinHigh({PIN:'0'},{}));
+    assert.equal(await high(),false);
+    await page.click('#pir');
+    assert.equal(await high(),true);
+    await page.selectOption('#part','none');
+    assert.equal(await high(),false);
+    await page.waitForSelector('#wiring',{state:'hidden'});
     for (const size of ['大','中','小']) {
         await page.getByRole('button',{name:size,exact:true}).click();
         assert.ok(await page.locator('#signal').isVisible());

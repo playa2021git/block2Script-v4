@@ -9,6 +9,7 @@ test('simulator isolates output and new physical sessions require fresh state an
     const writes = [];
     const device = {
         buttonEvents:{A:{},B:{}},
+        setPinServo(){writes.push("servo");}, readDigitalLevel:()=>1,
         readLightLevel:()=>255, readTemperature:()=>20, isButtonPressed:()=>false,
         scan(){this._ble = {};},
         isConnected(){return !!this._ble;},
@@ -20,6 +21,14 @@ test('simulator isolates output and new physical sessions require fresh state an
     };
     const board = attachMore({runtime,stopAll(){stops++;}},device,()=>{});
     board.simulate();
+    await device.setPinServo(0,180);
+    assert.equal(board.port.angle,180);
+    board.selectPart('pir');
+    board.port.motion = true;
+    assert.equal(device.readDigitalLevel(0),1);
+    assert.equal(device.readDigitalLevel(1),0);
+    board.selectPart('none');
+    assert.equal(device.readDigitalLevel(0),0);
     board.press('B',true);
     assert.ok(device.isButtonPressed('B'));
     board.press('B',false);

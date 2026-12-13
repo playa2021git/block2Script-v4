@@ -36,10 +36,50 @@ export function setupLayouts(native) {
           <div class="pins">${['0','1','2','3V','GND'].map(pin=>'<b>'+pin+'</b>').join('')}</div>
         </div>
         <button>A</button><div id="leds">${'<span><i></i></span>'.repeat(25)}</div><button>B</button></div>
+      <section id="accessory" hidden>
+        <div id="wiring" hidden>
+          <svg viewBox="0 0 400 88" role="img" aria-label="P0 信号 紫、3V 電源 赤、GND 青">
+            <g fill="none" stroke-width="5" stroke-linecap="round">
+              <path stroke="#d1a0ff" d="M22 0 V23 C22 61 185 25 185 72 V88"/>
+              <path stroke="#ff636b" d="M289 0 V23 C289 53 200 36 200 72 V88"/>
+              <path stroke="#55cafa" d="M378 0 V23 C378 67 215 35 215 72 V88"/>
+            </g>
+            <path stroke="#080e19" stroke-width="11" d="M22 0v18 M289 0v18 M378 0v18 M181 80h38"/>
+          </svg>
+          <div id="servo" hidden><div class="motor"><div class="arm"></div></div>
+            <output id="degrees"></output></div>
+          <button id="pir" hidden aria-pressed="false"><span></span><b></b></button>
+        </div>
+        <label>P0 <select id="part">
+          <option value="auto">自動（サーボ）</option><option value="servo">サーボモーター</option>
+          <option value="pir">人感センサー</option><option value="none">取り外す</option>
+        </select></label>
+      </section>
       <label>明るさ <output></output><input type="range" min="0" max="255"></label>
       <label>温度 <output></output><input type="range" min="-20" max="60"></label>
       <small id="notice"></small>`;
     let board;
+    $('#part').onchange = event => board.selectPart(event.target.value);
+    $('#pir').onclick = () => {
+        if (board.mode === 'virtual') board.port.motion = !board.port.motion;
+    };
+    let lastPort;
+    function renderPort(virtual) {
+        const {part,angle,motion} = board.port;
+        const state = [virtual,part,angle,motion].join('/');
+        if (state === lastPort) return;
+        lastPort = state;
+        $('#accessory').hidden = !virtual;
+        $('#part').value = part;
+        const servo = part === 'servo' || (part === 'auto' && angle !== null);
+        $('#wiring').hidden = !servo && part !== 'pir';
+        $('#servo').hidden = !servo;
+        $('#pir').hidden = part !== 'pir';
+        $('.arm').style.transform = 'rotate('+((angle ?? 90)-90)+'deg)';
+        $('#degrees').textContent = (angle ?? 90)+'°';
+        $('#pir').setAttribute('aria-pressed',motion);
+        $('#pir b').textContent = motion ? '人あり · HIGH' : '人なし · LOW';
+    }
     let view = 1;
     const names = ['① 標準','② Scratch','③ 比較','④ Script','⑤ ブロック＋基板','⑥ Script＋基板'];
     const previews = [['ブロック','実行','Script'],['ブロック','実行'],['ブロック','Script'],
@@ -150,6 +190,7 @@ export function setupLayouts(native) {
         }
         board.poll();
         const virtual = board.mode === 'virtual';
+        renderPort(virtual);
         const label = labels[board.mode];
         if ($('#signal').textContent !== label) {
             $('#signal').textContent = $('#link').textContent = label;
