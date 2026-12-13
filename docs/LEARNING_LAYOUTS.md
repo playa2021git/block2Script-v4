@@ -14,6 +14,8 @@
 
 実機試験では BLE と USB それぞれで切断、再接続、送信途中の切り替え、センサー更新、停止を確認する。仮想の長押し、文字スクロール、端子、音、加速度、接続イベントの完全再現は今後の対象。既存の接続判定は物理接続を表す。GUI の CSS クラスと peripheral 内部 API は上流更新時に要検証。
 
-## 復帰
+## 旧版での作業再開
 
-改修前のコミットは 1f5de5fe6a85cd121178310c969f26665d0d7560。作品は事前に SB3 で保存する。作業ツリーがクリーンな状態で git switch rollback/before-layouts を実行する。生成済み GUI は Git 管理外なので README の npm run setup:upstream、npm run setup:gui、npm run build:pages で再生成する。開発再開時は git switch dev/learning-layouts で戻り、同様に再生成する。
+[現行版](https://playa2021git.github.io/block2script/) で使う作品は、V2で.sb3に保存してから旧版で開く。未反映のScriptは別途保存する。旧版とV2は復旧履歴を共有しない。
+
+改修前のソースはコミット 1f5de5fe6a85cd121178310c969f26665d0d7560、レイアウト試作版は 1fe8b0e。どちらも旧版用の配信パスと保存先を持つため、動作確認にはV2とは別のローカルポートを使用する。

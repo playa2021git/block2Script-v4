@@ -1,10 +1,16 @@
-# Block2Script
+# Block2Script V2
+
+[現行版](https://playa2021git.github.io/block2script/) から分岐した開発版です。画面左上から標準、Scratch、比較、Scriptを選べます。Microbit Moreを追加すると基板付きの2画面も選べます。仮想基板ではA・Bボタン、LED、明るさ、温度を試せます。実機同期は検証中です。
+
+自動保存と画面設定はV2専用です。旧版からは作品を.sb3で保存し、V2で開いてください。[操作と制約](docs/LEARNING_LAYOUTS.md)
+
+独自の変更はAGPL-3.0-onlyで提供します。[第三者の表記](THIRD_PARTY_NOTICES.md)も参照してください。MicrosoftおよびMicro:bit Educational Foundationの公認製品ではありません。
 
 **Development version / Chromebook testing — 開発版・Chromebook検証用**
 
 Stretch3を基盤とした Blocks ⇄ Script 学習環境です。ブロックとBlock2Script Scriptは同じVMを編集します。一般JavaScript実行環境ではありません。
 
-Chromebook検証用：[GitHub Pages](https://playa2021git.github.io/block2script/) ／ [ソース](https://github.com/playa2021git/block2script)
+Chromebook検証用：[GitHub Pages](https://playa2021git.github.io/block2script-v2/) ／ [ソース](https://github.com/playa2021git/block2script-v2)
 
 Scratch FoundationおよびMITの公式製品・公認製品ではありません。Scratch、Stretch3などの名称・商標は各権利者に帰属します。上流著作権表示を維持し、初期スプライトは独自のBlock2Botです。
 
@@ -47,11 +53,11 @@ npm test
 npm run build:pages
 ~~~
 
-pages-distは/block2script/配下用。Camera Selectorは取得しません。既存ローカル版はnpm run build:stretch3、npm run build、start.cmdで起動します。
+pages-distは/block2script-v2/配下用。Camera Selectorは取得しません。既存ローカル版はnpm run build:stretch3、npm run build、start.cmdで起動します。
 
 ## 制限・報告・ライセンス
 
-全opcode/mutation/引数型、独自ブロック、高負荷ループ、40台同時利用、学校フィルタ等は未検証です。[GitHub Issues](https://github.com/playa2021git/block2script/issues)には再現手順、ブラウザー、版を記載し、資格情報や生徒個人情報を投稿しないでください。
+全opcode/mutation/引数型、独自ブロック、高負荷ループ、40台同時利用、学校フィルタ等は未検証です。[GitHub Issues](https://github.com/playa2021git/block2script-v2/issues)には再現手順、ブラウザー、版を記載し、資格情報や生徒個人情報を投稿しないでください。
 
 既存[LICENSE](LICENSE)（AGPL-3.0）を維持。第三者には各自の条件が適用されます。[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)に出典・固定版・著作権・条件を記載。サイトの使い方から対応ソースとライセンスへアクセスできます。
 

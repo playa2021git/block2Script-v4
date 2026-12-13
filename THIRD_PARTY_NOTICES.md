@@ -21,7 +21,7 @@ Fixed tfabworks/xcx-cameraselector commit 8ada859f8d6b2e978a3c1bd5cebc5f1af8ce20
 
 ## Corresponding source / 対応ソース
 
-Application source, modifications, build scripts and locked npm dependencies: https://github.com/playa2021git/block2script . Public site source/index.html supplies the fixed upstream archives without Camera Selector; scripts/upstream-lock.json supplies SHA-256 verification. Reproduce with README commands. npm sources are obtainable by the exact lockfile version, integrity and resolved URL. Site licenses/npm contains package license notices discovered from compiled dependencies.
+Application source, modifications, build scripts and locked npm dependencies: https://github.com/playa2021git/block2script-v2 . Public site source/index.html supplies the fixed upstream archives without Camera Selector; scripts/upstream-lock.json supplies SHA-256 verification. Reproduce with README commands. npm sources are obtainable by the exact lockfile version, integrity and resolved URL. Site licenses/npm contains package license notices discovered from compiled dependencies.
 
 ## Source checksums
 

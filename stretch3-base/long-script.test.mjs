@@ -2,7 +2,7 @@ import {chromium} from './qa/node_modules/playwright/index.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
-const url = process.env.BLOCK2SCRIPT_TEST_URL || 'http://127.0.0.1:5175/block2script/';
+const url = process.env.BLOCK2SCRIPT_TEST_URL || 'http://127.0.0.1:5175/block2script-v2/';
 const browser = await chromium.launch({
     executablePath: process.env.BLOCK2SCRIPT_BROWSER,
     headless: true

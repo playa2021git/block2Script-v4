@@ -1,6 +1,6 @@
 # Chromebook用 テストプログラム1～5
 
-公開版 https://playa2021git.github.io/block2script/ で使う作品です。公開版の全9拡張を5本に分けています。Camera Selectorは公開版対象外です。
+公開版 https://playa2021git.github.io/block2script-v2/ で使う作品です。公開版の全9拡張を5本に分けています。Camera Selectorは公開版対象外です。
 
 ## 共通手順
 
