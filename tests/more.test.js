@@ -21,6 +21,7 @@ test('simulator isolates output and new physical sessions require fresh state an
         isConnected(){return !!this._ble;},
         disconnect(){this._ble = null;},
         async updateState(){this.buttonState = {};},
+        displayText(){return this.sendCommandSet([{}]);},
         displayPixels(){return this.sendCommandSet([{}]);},
         sendCommandSet(batch){return this.sendCommand(batch[0]);},
         sendCommand(command){writes.push(command);}
@@ -46,6 +47,11 @@ test('simulator isolates output and new physical sessions require fresh state an
     device.sendCommandSet([{}]);
     board.press('LOGO',true);
     assert.equal(device.isTouched('LOGO'),true);
+    board.shake();
+    const shake = device.getGestureEventTimestamp('SHAKE');
+    assert.ok(shake);
+    board.shake();
+    assert.equal(device.getGestureEventTimestamp('SHAKE'),shake);
     board.tilt(0,-45);
     const left = device.getGestureEventTimestamp('TILT_LEFT');
     assert.ok(left);
@@ -56,6 +62,8 @@ test('simulator isolates output and new physical sessions require fresh state an
     assert.equal(device.readSoundLevel(),17);
     assert.equal(device.readMagneticForce('x'),18);
     assert.equal(device.readCompassHeading(),19);
+    board.shake();
+    assert.equal(device.getGestureEventTimestamp('SHAKE'),undefined);
     board.tilt(60,0);
     assert.equal(device.isTouched('LOGO'),false);
     assert.equal(device.readPitch(),0);
@@ -89,7 +97,7 @@ test('simulator isolates output and new physical sessions require fresh state an
 test('all 64 assignments isolate virtual inputs and servo angles', async()=>{
     const device = {};
     for (const method of ['configMic','readSoundLevel','readMagneticForce','readCompassHeading','playTone','stopTone',
-        'getButtonEventTimestamp','getGestureEventTimestamp','isTouched','readPitch','readRoll','readAcceleration','readAnalogIn','setPinOutput','setPinPWM','sendData','readLightLevel','readTemperature','isButtonPressed','displayPixels',
+        'getButtonEventTimestamp','getGestureEventTimestamp','isTouched','readPitch','readRoll','readAcceleration','readAnalogIn','setPinOutput','setPinPWM','sendData','readLightLevel','readTemperature','isButtonPressed','displayText','displayPixels',
         'setPinServo','readDigitalLevel','sendCommandSet','sendCommand','scan','updateState']) {
         device[method] = ()=>assert.fail('unexpected hardware access: '+method);
     }

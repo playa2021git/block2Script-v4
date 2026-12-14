@@ -65,8 +65,8 @@ export function setupLayouts(native) {
         <label>北からの角度 <output></output><input id="heading" type="range" max="359" data-unit="°"></label>
         <label>音の大きさ <output></output><input id="sound" type="range" max="100" data-unit="%"></label>
         <small>周囲の音をスライダーで再現します</small>
-        ${['x','y','z'].map(axis=>`<label>磁力 ${axis.toUpperCase()} <output></output>
-          <input id="mag-${axis}" type="range" min="-500" max="500" data-unit=" µT"></label>`).join('')}
+        <label>磁力の大きさ <output></output>
+          <input id="magnetic" type="range" min="0" max="500" data-unit=" µT"></label>
       </details>
       <small id="notice"></small>`;
     let board;
@@ -289,7 +289,7 @@ export function setupLayouts(native) {
     for (const input of sensorControls) {
         input.oninput = ()=>{
             if (board.mode !== 'virtual') return;
-            board.sensors[input.id.replace('mag-','')] = input.valueAsNumber;
+            board.sensors[input.id] = input.valueAsNumber;
             input.previousElementSibling.value = input.value+input.dataset.unit;
         };
     }
@@ -297,6 +297,28 @@ export function setupLayouts(native) {
     const logo = pcb.querySelector('.touch-pad');
     const buttons = [...pcb.querySelectorAll('button'), logo];
     let drag;
+    // Track actual pointer travel even when the displayed tilt has reached its limit.
+    function shakeAxis(start, distance) {
+        let peak = start, direction = 0;
+        const strokes = [];
+        return (position,time)=>{
+            const delta = position-peak;
+            if (direction && direction*delta >= 0) peak = position;
+            else if (Math.abs(delta) >= distance) {
+                direction = Math.sign(delta);
+                peak = position;
+                strokes.push(time);
+                if (strokes.length > 3) strokes.shift();
+                return strokes.length === 3 && time-strokes[0] <= 800;
+            }
+            return false;
+        };
+    }
+    function trackShake(e) {
+        const distance = Math.max(12,pcb.offsetWidth*0.08);
+        drag.horizontal = shakeAxis(e.clientX,distance);
+        drag.vertical = shakeAxis(e.clientY,distance);
+    }
     function tilt(pitch,roll) {
         board.tilt(pitch,roll);
         pcb.style.transform = pitch || roll ?
@@ -305,10 +327,15 @@ export function setupLayouts(native) {
     pcb.onpointerdown = e=>{
         if (board.mode !== 'virtual' || drag || e.target.closest('button,.touch-pad')) return;
         drag = {id:e.pointerId,x:e.clientX,y:e.clientY};
+        trackShake(e);
         pcb.setPointerCapture(e.pointerId);
     };
     pcb.onpointermove = e=>{
-        if (drag?.id !== e.pointerId) return;
+        if (drag?.id !== e.pointerId || board.mode !== 'virtual') return;
+        if (drag.horizontal(e.clientX,e.timeStamp) || drag.vertical(e.clientY,e.timeStamp)) {
+            board.shake();
+            trackShake(e);
+        }
         const angle = delta=>Math.round(Math.max(-60,Math.min(60,delta*180/pcb.offsetWidth)));
         tilt(angle(drag.y-e.clientY),angle(e.clientX-drag.x));
     };
@@ -371,12 +398,12 @@ export function setupLayouts(native) {
         if ($('#signal').textContent !== label) {
             $('#signal').textContent = $('#link').textContent = label;
             $('#notice').textContent = board.mode === 'sync' ? '実機入力・LEDは送信指示を表示' :
-                virtual ? '金色のロゴをタッチ／基板をドラッグまたは矢印キーで傾ける' : '接続状態を押して選択';
+                virtual ? '金色のロゴをタッチ／ドラッグ・矢印キーで傾ける／つかんで素早く往復するとゆさぶり' : '接続状態を押して選択';
             if (board.mode === 'lost' && !$('#connection').open) $('#connection').showModal();
         }
         if (sensors.hidden && virtual) {
             for (const input of sensorControls) {
-                input.value = board.sensors[input.id.replace('mag-','')];
+                input.value = board.sensors[input.id];
                 input.oninput();
             }
         }
@@ -387,7 +414,7 @@ export function setupLayouts(native) {
                 '♪ '+board.tone : '音声を有効にするには実行を押してください';
             if (speaker.value !== status) speaker.value = status;
         }
-        if (!virtual && pcb.style.transform) releaseTilt();
+        if (!virtual && (drag || pcb.style.transform)) releaseTilt();
         pcb.tabIndex = logo.tabIndex = virtual ? 0 : -1;
         logo.setAttribute('aria-disabled',String(!virtual));
         buttons.forEach(button=>{

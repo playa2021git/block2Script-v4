@@ -51,6 +51,7 @@ try {
     await page.waitForSelector('#wiring',{state:'hidden'});
     const call = (name,args)=>page.evaluate(([name,args])=>
         runtime._primitives['microbitMore_'+name](args,{}),[name,args]);
+    assert.equal(await call('whenConnectionChanged',{STATE:'connected'}),false);
     await page.selectOption('#part0','soil');
     await page.locator('#parts input').first().fill('322');
     assert.equal(await call('getAnalogValue',{PIN:'0'}),31.4);
@@ -65,6 +66,7 @@ try {
     await page.check('#scaleToggle');
     await page.locator('#mass').fill('320');
     assert.equal(await call('getDataLabeled',{LABEL:'weight'}),320);
+    assert.equal(await call('whenDataReceived',{LABEL:'weight'}),true);
     await call('sendData',{LABEL:'cmd',DATA:'tare'});
     await page.locator('#mass').fill('450');
     assert.equal(await call('getDataLabeled',{LABEL:'weight'}),130);
@@ -73,6 +75,7 @@ try {
     await page.selectOption('#part0','distance');
     await page.locator('#parts input').first().fill('75');
     assert.equal(await call('getDataLabeled',{LABEL:'distance'}),75);
+    assert.equal(await call('whenPinEvent',{PIN:'1',EVENT:'PULSE_HIGH'}),true);
     assert.equal(await call('getPinEventValue',{PIN:'1',EVENT:'PULSE_HIGH'}),4350);
     await page.selectOption('#part0','none');
     for (const size of ['大','中','小']) {
@@ -80,7 +83,10 @@ try {
         assert.ok(await page.locator('#signal').isVisible());
         assert.equal(await page.locator('.pins b:visible').count(),5);
         assert.equal(await page.locator('#leds i:visible').count(),25);
-        await page.locator('.pcb button').last().click();
+        await page.locator('.pcb button').last().hover();
+        await page.mouse.down();
+        assert.equal(await call('isButtonPressed',{NAME:'B'}),true);
+        await page.mouse.up();
         assert.ok(await page.evaluate(()=>runtime.peripheralExtensions.microbitMore.getButtonEventTimestamp('B','CLICK')));
     }
     await page.locator('#board > label input').first().fill('255');
@@ -90,6 +96,10 @@ try {
         function block(id,opcode,parent,next,values) {
             const inputs = {};
             for (const [name,value] of Object.entries(values)) {
+                if (typeof value === 'object') {
+                    inputs[name] = {name,block:value.id,shadow:null};
+                    continue;
+                }
                 const child = id+name;
                 blocks.createBlock({id:child,opcode:'text',parent:id,next:null,inputs:{},
                     fields:{TEXT:{name:'TEXT',value}},shadow:true,topLevel:false});
@@ -98,25 +108,38 @@ try {
             blocks.createBlock({id,opcode,parent,next,inputs,fields:{},shadow:false,topLevel:!parent,x:10,y:10});
         }
         block('logo','microbitMore_whenTouchEvent',null,'logoLed',{NAME:'LOGO',EVENT:'DOWN'});
-        block('logoLed','microbitMore_displayMatrix','logo',null,{MATRIX:'0100000000000000000000000'});
+        block('logoLed','microbitMore_displayText','logo',null,{TEXT:'Hello!',DELAY:'120'});
+        block('shake','microbitMore_whenGesture',null,'shakeLed',{GESTURE:'SHAKE'});
+        block('shakeLed','microbitMore_displayText','shake',null,{TEXT:{id:'ax'},DELAY:'120'});
+        block('ax','microbitMore_getAcceleration','shakeLed',null,{AXIS:'x'});
+        block('soundHat','microbitMore_whenGesture',null,'tone',{GESTURE:'SHAKE'});
+        block('tone','microbitMore_playTone','soundHat','wait',{FREQ:'440',VOL:'100'});
+        block('wait','control_wait','tone','quiet',{DURATION:'1'});
+        block('quiet','microbitMore_stopTone','wait',null,{});
         block('right','microbitMore_whenGesture',null,'rightLed',{GESTURE:'TILT_RIGHT'});
         block('rightLed','microbitMore_displayMatrix','right',null,{MATRIX:'0010000000000000000000000'});
         block('hat','microbitMore_whenButtonEvent',null,'led',{NAME:'A',EVENT:'DOWN'});
-        block('led','microbitMore_displayMatrix','hat',null,{MATRIX:'1000000000000000000000000'});
+        block('led','microbitMore_displayMatrix','hat',null,{MATRIX:'0101011111111110111000100'});
         document.querySelector('iframe').contentWindow.scratchNative.vm.emitWorkspaceUpdate();
     });
     await page.getByRole('button',{name:'大',exact:true}).click();
     await page.click('#run');
     await page.locator('.pcb button').first().click();
-    await page.waitForFunction(()=>document.querySelector('#leds i').style.opacity === '1');
+    await page.waitForFunction(()=>document.querySelectorAll('#leds i')[1].style.opacity === '1');
     assert.ok(await page.evaluate(()=>runtime.peripheralExtensions.microbitMore.getButtonEventTimestamp('A','CLICK')));
-    assert.equal(await page.locator('#leds i').first().evaluate(el=>el.style.opacity),'1');
+    assert.equal(await page.locator('#leds i').nth(1).evaluate(el=>el.style.opacity),'1');
     assert.equal(await page.evaluate(()=>runtime._primitives.microbitMore_getTemperature({},{})),24);
     await page.locator('.touch-pad').hover();
     await page.mouse.down();
     assert.equal(await call('isPinTouched',{NAME:'LOGO'}),true);
-    await page.waitForFunction(()=>document.querySelectorAll('#leds i')[1].style.opacity==='1');
+    const waitMatrix = pattern=>page.waitForFunction(expected=>
+        [...document.querySelectorAll('#leds i')].map(i=>i.style.opacity).join('')===expected,pattern);
+    await waitMatrix('1000110001111111000110001'); // H
+    await waitMatrix('0000001110111111000001110'); // e
     await page.mouse.up();
+    await page.locator('.pcb button').first().click();
+    await page.waitForTimeout(250);
+    await waitMatrix('0101011111111110111000100');
     assert.equal(await call('isPinTouched',{NAME:'LOGO'}),false);
     const pcb = page.locator('.pcb');
     const {x,y,width,height} = await pcb.boundingBox();
@@ -129,6 +152,25 @@ try {
     await page.waitForFunction(()=>document.querySelectorAll('#leds i')[2].style.opacity==='1');
     await page.mouse.up();
     assert.equal(await call('getAcceleration',{AXIS:'z'}),-1000);
+    assert.equal(await page.evaluate(()=>runtime.peripheralExtensions.microbitMore.getGestureEventTimestamp('SHAKE')),null);
+    await page.mouse.move(x+width/2,y+height/2);
+    await page.mouse.down();
+    for (const offset of [.65,.35,.65]) await page.mouse.move(x+width*offset,y+height/2,{steps:3});
+    await page.mouse.up();
+    await page.waitForFunction(()=>!document.querySelector('#speaker').hidden);
+    await page.waitForFunction(()=>document.querySelector('#speaker').hidden);
+    await call('displayClear',{});
+    await page.waitForTimeout(180);
+    await waitMatrix('0'.repeat(25));
+    const shakeTime = ()=>page.evaluate(()=>runtime.peripheralExtensions.microbitMore.getGestureEventTimestamp('SHAKE'));
+    const firstShake = await shakeTime();
+    await page.waitForTimeout(3500); // Let the previous Scratch displayText thread finish.
+    await page.mouse.move(x+width/2,y+height/2);
+    await page.mouse.down();
+    for (const offset of [.68,.32,.68]) await page.mouse.move(x+width/2,y+height*offset);
+    await page.mouse.up();
+    await waitMatrix('0111010001100011000101110'); // Vertical shake: X = 0
+    assert.ok(await shakeTime()>firstShake);
     await pcb.focus();
     await page.keyboard.down('ArrowUp');
     assert.equal(await call('getPitch',{}),60);
@@ -137,12 +179,11 @@ try {
     await page.click('#sensors summary');
     await page.fill('#heading','271');
     await page.fill('#sound','73');
-    await page.fill('#mag-x','-30');
-    await page.fill('#mag-y','40');
-    await page.fill('#mag-z','120');
+    assert.equal(await page.locator('#sensors input').count(),3);
+    await page.fill('#magnetic','130');
     assert.equal(await call('getCompassHeading',{}),271);
     assert.equal(await call('getSoundLevel',{}),73);
-    assert.equal(await call('getMagneticForce',{AXIS:'x'}),-30);
+    assert.equal(await call('getMagneticForce',{}),130);
     assert.equal(await call('getMagneticForce',{AXIS:'absolute'}),130);
     await page.evaluate(()=>{
         const engine = runtime.audioEngine;
@@ -175,6 +216,54 @@ try {
     await page.click('#link');
     await page.click('#disconnect');
     await page.waitForFunction(()=>peakHz()===0);
+    // Exercise real upstream packet encoding without opening Bluetooth or USB.
+    await page.evaluate(async ()=>{
+        const device = runtime.peripheralExtensions.microbitMore;
+        window.packets = [];
+        device.scanBLE = device.scanSerial = ()=>{
+            device._ble = {
+                isConnected:()=>true,
+                read:async()=>({message:btoa(String.fromCharCode(0,0,0,0,255,152,0))}),
+                write:(_service,_channel,data)=>packets.push([...atob(data)].map(c=>c.charCodeAt(0))),
+                disconnect:()=>{}
+            };
+            device.sendCommandInterval = 1;
+            device.bleBusy = false;
+        };
+        device.scan();
+        await device.updateState();
+    });
+    assert.equal(await call('whenConnectionChanged',{STATE:'connected'}),true);
+    assert.equal(await call('getLightLevel',{}),100);
+    assert.equal(await call('getTemperature',{}),24);
+    await call('setServo',{PIN:'0',ANGLE:90});
+    assert.deepEqual(await page.evaluate(()=>packets),[]);
+    await page.evaluate(()=>runtime.emit('PROJECT_START'));
+    const text = call('displayText',{TEXT:'Hello!',DELAY:120});
+    await page.waitForFunction(()=>packets.length>0);
+
+    await page.waitForFunction(()=>!runtime.peripheralExtensions.microbitMore.bleBusy);
+    await call('displayMatrix',{MATRIX:'1'.repeat(25)});
+    await call('displayClear',{});
+    await call('playTone',{FREQ:440,VOL:100});
+    await call('stopTone',{});
+    await call('setDigitalOut',{PIN:'0',LEVEL:'true'});
+    await call('setAnalogOut',{PIN:'1',LEVEL:50});
+    await call('setServo',{PIN:'2',ANGLE:90});
+    await call('setPullMode',{PIN:'0',MODE:'UP'});
+    await call('listenPinEventType',{PIN:'1',EVENT_TYPE:'ON_PULSE'});
+    await call('sendData',{LABEL:'cmd',DATA:'tare'});
+    const packets = await page.evaluate(()=>window.packets);
+    assert.deepEqual(packets[0],[65,12,72,101,108,108,111,33,0]);
+    assert.deepEqual(packets.map(p=>p[0]),[65,66,67,66,67,97,96,33,34,35,36,37,130]);
+    assert.deepEqual(packets[7],[33,0,1]);
+    assert.deepEqual(packets[8],[34,1,0,2]);
+    assert.deepEqual(packets[9].slice(0,4),[35,2,90,0]);
+    // Maintain the mock link while Scratch waits for the entire scroll.
+    await page.evaluate(()=>runtime.peripheralExtensions.microbitMore.updateState());
+    await page.waitForTimeout(1700);
+    await page.evaluate(()=>runtime.peripheralExtensions.microbitMore.updateState());
+    await text;
     assert.deepEqual(errors,[]);
 } finally {
     await browser.close();

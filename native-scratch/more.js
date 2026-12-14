@@ -1,10 +1,40 @@
+// Original 5×5 glyphs. Each column is a five-bit value, top pixel first (LSB).
+const glyphs = {
+    ' ':[0,0,0,0,0], '!':[0,0,23,0,0], '?':[2,1,21,5,2], '.':[0,0,16,0,0],
+    ',':[0,16,8,0,0], ':':[0,0,10,0,0], ';':[0,16,10,0,0], '-':[4,4,4,4,4],
+    '+':[4,4,31,4,4], '/':[16,8,4,2,1], '=':[10,10,10,10,10], '_':[16,16,16,16,16],
+    '%':[19,11,4,26,25], '(':[0,14,17,0,0], ')':[0,0,17,14,0], '*':[10,4,31,4,10],
+    '"':[0,3,0,3,0], "'":[0,0,3,0,0], '#':[10,31,10,31,10], '&':[10,21,21,8,20],
+    '<':[4,10,17,0,0], '>':[0,0,17,10,4], '@':[14,17,21,23,6], '$':[18,21,31,21,9],
+    '[':[0,31,17,0,0], ']':[0,0,17,31,0], '^':[4,2,1,2,4], '|':[0,0,31,0,0],
+    '{':[4,14,17,0,0], '}':[0,0,17,14,4], '~':[4,2,4,8,4],  '\\':[1,2,4,8,16],
+    '`':[0,1,2,0,0],
+    0:[14,17,17,17,14], 1:[0,18,31,16,0], 2:[18,25,21,21,18], 3:[17,21,21,21,10],
+    4:[7,4,4,31,4], 5:[23,21,21,21,9], 6:[14,21,21,21,8], 7:[1,17,9,5,3],
+    8:[10,21,21,21,10], 9:[2,21,21,21,14],
+    A:[30,5,5,5,30], B:[31,21,21,21,10], C:[14,17,17,17,10], D:[31,17,17,17,14],
+    E:[31,21,21,21,17], F:[31,5,5,5,1], G:[14,17,21,21,12], H:[31,4,4,4,31],
+    I:[0,17,31,17,0], J:[8,16,16,16,15], K:[31,4,4,10,17], L:[31,16,16,16,16],
+    M:[31,2,4,2,31], N:[31,2,4,8,31], O:[14,17,17,17,14], P:[31,5,5,5,2],
+    Q:[14,17,21,9,22], R:[31,5,5,13,18], S:[18,21,21,21,9], T:[1,1,31,1,1],
+    U:[15,16,16,16,15], V:[7,8,16,8,7], W:[31,8,4,8,31], X:[17,10,4,10,17],
+    Y:[1,2,28,2,1], Z:[17,25,21,19,17],
+    a:[8,22,22,22,28], b:[31,20,20,20,8], c:[12,18,18,18,0], d:[8,20,20,20,31],
+    e:[12,22,22,22,4], f:[4,30,5,1,0], g:[2,21,21,21,15], h:[31,4,4,4,24],
+    i:[0,0,29,0,0], j:[0,16,16,13,0], k:[31,8,8,20,0], l:[0,1,31,16,0],
+    m:[30,2,12,2,28], n:[30,2,2,2,28], o:[12,18,18,18,12], p:[31,5,5,5,2],
+    q:[2,5,5,5,31], r:[30,4,2,2,0], s:[0,20,22,10,0], t:[2,15,18,16,0],
+    u:[14,16,16,16,30], v:[6,8,16,8,6], w:[14,16,12,16,14], x:[18,12,12,18,0],
+    y:[3,20,20,20,15], z:[18,26,22,18,0]
+};
+
 // Keep the upstream block parser, event timestamps and percentage conversion.
 export function attachMore(vm, device, paint) {
     const original = {};
-    for (const key of ['readLightLevel','readTemperature','isButtonPressed','displayPixels',
+    for (const key of ['readLightLevel','readTemperature','isButtonPressed','displayText','displayPixels',
         'setPinServo','readDigitalLevel','sendCommandSet','sendCommand','scan','updateState']) original[key] = device[key].bind(device);
     const board = {mode:'idle', light:128, temperature:24, pressed:new Set()};
-    board.sensors = {heading:0, sound:0, x:0, y:0, z:0};
+    board.sensors = {heading:0, sound:0, magnetic:0};
     let oscillator, gain;
     function silence() {
         oscillator?.stop();
@@ -110,6 +140,7 @@ export function attachMore(vm, device, paint) {
 
     function change(mode) {
         silence();
+        stopScroll();
         generation++;
         armed = false;
         if (virtual() || mode === 'virtual') {
@@ -127,6 +158,7 @@ export function attachMore(vm, device, paint) {
             device._pinEvents = {};
         }
         pending.clear();
+        nextShake = 0;
         board.pressed.clear();
         board.pitch = board.roll = 0;
         orientation = 'FACE_UP';
@@ -184,6 +216,13 @@ export function attachMore(vm, device, paint) {
         device[method] = (...args) => virtual() ? simulate(...args) : real(...args);
     }
     const settle = () => new Promise(resolve=>setTimeout(resolve,30));
+    let nextShake = 0;
+    board.shake = ()=>{
+        const now = performance.now();
+        if (!virtual() || now < nextShake) return;
+        nextShake = now + 500;
+        queue('SHAKE');
+    };
     let orientation = 'FACE_UP';
     board.pitch = board.roll = 0;
     board.tilt = (pitch, roll) => {
@@ -201,10 +240,7 @@ export function attachMore(vm, device, paint) {
     intercept('readCompassHeading', ()=>board.sensors.heading);
     intercept('configMic', async enabled=>enabled);
     intercept('readSoundLevel', ()=>board.sensors.sound * 255 / 100);
-    intercept('readMagneticForce', axis=>{
-        const {x,y,z} = board.sensors;
-        return axis === 'absolute' ? Math.round(Math.hypot(x,y,z)) : board.sensors[axis];
-    });
+    intercept('readMagneticForce', ()=>board.sensors.magnetic);
     intercept('playTone', (frequency,volume)=>{
         const engine = vm.runtime.audioEngine;
         const context = engine?.audioContext;
@@ -280,14 +316,45 @@ export function attachMore(vm, device, paint) {
         const port = board.ports[pin];
         return Number(port?.part === 'pir' && port.motion);
     };
+    let scrollTimer;
+    function stopScroll() {
+        clearTimeout(scrollTimer);
+        scrollTimer = undefined;
+    }
+    vm.runtime.on('PROJECT_STOP_ALL',stopScroll);
+    vm.runtime.on('PROJECT_LOADED',stopScroll);
+    vm.runtime.on('RUNTIME_DISPOSED',stopScroll);
+    device.displayText = (text,delay,util)=>{
+        if (!virtual() && !allowed()) return Promise.resolve();
+        const result = virtual() ? Promise.resolve() : original.displayText(text,delay,util);
+        if (!result) return result; // Busy transport: Scratch retries this command.
+        stopScroll();
+        // Match the 18-character packet and 10 ms delay units of Microbit More.
+        const interval = Math.max(10,Math.min(2550,Math.floor(delay/10)*10));
+        const columns = [];
+        for (const ch of text.slice(0,18)) columns.push(...(glyphs[ch] || glyphs['?']),0);
+        const start = performance.now();
+        function frame() {
+            const elapsed = performance.now()-start;
+            const offset = Math.floor(elapsed/interval);
+            paint(Array.from({length:25},(_,i)=>{
+                const column = columns[offset-4+i%5] || 0;
+                return column & (1 << Math.floor(i/5)) ? 255 : 0;
+            }));
+            if (offset < columns.length+4) scrollTimer = setTimeout(frame,(offset+1)*interval-elapsed);
+        }
+        frame();
+        return result;
+    };
     device.displayPixels = (matrix, util) => {
         if (virtual()) {
+            stopScroll();
             paint(matrix.flat());
             return new Promise(resolve => setTimeout(resolve, 30));
         }
         if (!allowed()) return Promise.resolve();
         const result = original.displayPixels(matrix,util);
-        if (result) paint(matrix.flat());
+        if (result) {stopScroll();paint(matrix.flat());}
         return result;
     };
     device.readLightLevel = () => virtual() ? board.light : original.readLightLevel();
