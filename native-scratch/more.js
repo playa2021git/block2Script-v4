@@ -4,7 +4,7 @@ export function attachMore(vm, device, paint) {
     for (const key of ['readLightLevel','readTemperature','isButtonPressed','displayPixels',
         'setPinServo','readDigitalLevel','sendCommandSet','sendCommand','scan','updateState']) original[key] = device[key].bind(device);
     const board = {mode:'idle', light:128, temperature:24, pressed:new Set()};
-    board.sensors = {heading:0, sound:0, x:0, y:0, z:0};
+    board.sensors = {heading:0, sound:0, magnetic:0};
     let oscillator, gain;
     function silence() {
         oscillator?.stop();
@@ -127,6 +127,7 @@ export function attachMore(vm, device, paint) {
             device._pinEvents = {};
         }
         pending.clear();
+        nextShake = 0;
         board.pressed.clear();
         board.pitch = board.roll = 0;
         orientation = 'FACE_UP';
@@ -184,6 +185,13 @@ export function attachMore(vm, device, paint) {
         device[method] = (...args) => virtual() ? simulate(...args) : real(...args);
     }
     const settle = () => new Promise(resolve=>setTimeout(resolve,30));
+    let nextShake = 0;
+    board.shake = ()=>{
+        const now = performance.now();
+        if (!virtual() || now < nextShake) return;
+        nextShake = now + 500;
+        queue('SHAKE');
+    };
     let orientation = 'FACE_UP';
     board.pitch = board.roll = 0;
     board.tilt = (pitch, roll) => {
@@ -201,10 +209,7 @@ export function attachMore(vm, device, paint) {
     intercept('readCompassHeading', ()=>board.sensors.heading);
     intercept('configMic', async enabled=>enabled);
     intercept('readSoundLevel', ()=>board.sensors.sound * 255 / 100);
-    intercept('readMagneticForce', axis=>{
-        const {x,y,z} = board.sensors;
-        return axis === 'absolute' ? Math.round(Math.hypot(x,y,z)) : board.sensors[axis];
-    });
+    intercept('readMagneticForce', ()=>board.sensors.magnetic);
     intercept('playTone', (frequency,volume)=>{
         const engine = vm.runtime.audioEngine;
         const context = engine?.audioContext;

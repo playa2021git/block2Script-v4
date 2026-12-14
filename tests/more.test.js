@@ -46,6 +46,11 @@ test('simulator isolates output and new physical sessions require fresh state an
     device.sendCommandSet([{}]);
     board.press('LOGO',true);
     assert.equal(device.isTouched('LOGO'),true);
+    board.shake();
+    const shake = device.getGestureEventTimestamp('SHAKE');
+    assert.ok(shake);
+    board.shake();
+    assert.equal(device.getGestureEventTimestamp('SHAKE'),shake);
     board.tilt(0,-45);
     const left = device.getGestureEventTimestamp('TILT_LEFT');
     assert.ok(left);
@@ -56,6 +61,8 @@ test('simulator isolates output and new physical sessions require fresh state an
     assert.equal(device.readSoundLevel(),17);
     assert.equal(device.readMagneticForce('x'),18);
     assert.equal(device.readCompassHeading(),19);
+    board.shake();
+    assert.equal(device.getGestureEventTimestamp('SHAKE'),undefined);
     board.tilt(60,0);
     assert.equal(device.isTouched('LOGO'),false);
     assert.equal(device.readPitch(),0);

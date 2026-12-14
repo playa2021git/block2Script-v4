@@ -99,6 +99,8 @@ try {
         }
         block('logo','microbitMore_whenTouchEvent',null,'logoLed',{NAME:'LOGO',EVENT:'DOWN'});
         block('logoLed','microbitMore_displayMatrix','logo',null,{MATRIX:'0100000000000000000000000'});
+        block('shake','microbitMore_whenGesture',null,'shakeLed',{GESTURE:'SHAKE'});
+        block('shakeLed','microbitMore_displayMatrix','shake',null,{MATRIX:'0001000000000000000000000'});
         block('right','microbitMore_whenGesture',null,'rightLed',{GESTURE:'TILT_RIGHT'});
         block('rightLed','microbitMore_displayMatrix','right',null,{MATRIX:'0010000000000000000000000'});
         block('hat','microbitMore_whenButtonEvent',null,'led',{NAME:'A',EVENT:'DOWN'});
@@ -129,6 +131,20 @@ try {
     await page.waitForFunction(()=>document.querySelectorAll('#leds i')[2].style.opacity==='1');
     await page.mouse.up();
     assert.equal(await call('getAcceleration',{AXIS:'z'}),-1000);
+    assert.equal(await page.evaluate(()=>runtime.peripheralExtensions.microbitMore.getGestureEventTimestamp('SHAKE')),null);
+    await page.mouse.move(x+width/2,y+height/2);
+    await page.mouse.down();
+    for (const offset of [.65,.35,.65]) await page.mouse.move(x+width*offset,y+height/2,{steps:3});
+    await page.mouse.up();
+    await page.waitForFunction(()=>document.querySelectorAll('#leds i')[3].style.opacity==='1');
+    const shakeTime = ()=>page.evaluate(()=>runtime.peripheralExtensions.microbitMore.getGestureEventTimestamp('SHAKE'));
+    const firstShake = await shakeTime();
+    await page.waitForTimeout(550); // Allow a second distinct shake.
+    await page.mouse.move(x+width/2,y+height/2);
+    await page.mouse.down();
+    for (const offset of [.68,.32,.68]) await page.mouse.move(x+width/2,y+height*offset);
+    await page.mouse.up();
+    assert.ok(await shakeTime()>firstShake);
     await pcb.focus();
     await page.keyboard.down('ArrowUp');
     assert.equal(await call('getPitch',{}),60);
@@ -137,12 +153,11 @@ try {
     await page.click('#sensors summary');
     await page.fill('#heading','271');
     await page.fill('#sound','73');
-    await page.fill('#mag-x','-30');
-    await page.fill('#mag-y','40');
-    await page.fill('#mag-z','120');
+    assert.equal(await page.locator('#sensors input').count(),3);
+    await page.fill('#magnetic','130');
     assert.equal(await call('getCompassHeading',{}),271);
     assert.equal(await call('getSoundLevel',{}),73);
-    assert.equal(await call('getMagneticForce',{AXIS:'x'}),-30);
+    assert.equal(await call('getMagneticForce',{}),130);
     assert.equal(await call('getMagneticForce',{AXIS:'absolute'}),130);
     await page.evaluate(()=>{
         const engine = runtime.audioEngine;
