@@ -1,6 +1,6 @@
 import extensionPolicies from './extension-policies.json' with {type:'json'};
 import {applyGraph} from './bridge.js';
-import {variableIsReferenced} from './references.js';
+import {referenceType,variableIsReferenced} from './references.js';
 function variableSnapshot(vm,target){
  const targets=[...new Set([...(vm.runtime.targets??[]).filter(t=>t.isOriginal!==false),target])];
  return targets.map(owner=>({owner,variables:Object.fromEntries(Object.entries(owner.variables??{}).map(([id,v])=>[id,{original:v,state:structuredClone(v)}]))}));
@@ -18,7 +18,69 @@ function rollback(vm,target,graph,variables){
  target.blocks._blocks=structuredClone(graph.blocks);target.blocks._scripts=[...graph.scripts];target.blocks.resetCache();
  vm.emitWorkspaceUpdate();vm.runtime.emitProjectChanged();
 }
-export function commitGraph(vm,target,graph,pending=[]){
+// Only reset data used by both programs. Preserve new inputs (including
+// pre-filled lists), cloud variables and assets used by other targets.
+export function planReset(vm,target,graph){
+ const writes=new Set(['data_setvariableto','data_changevariableby','control_for_each',
+  'data_addtolist','data_deleteoflist','data_deletealloflist','data_insertatlist','data_replaceitemoflist']);
+ const refs=(blocks,writesOnly=false)=>{
+  const ids=new Set();
+  for(const block of Object.values(blocks)){
+   if(writesOnly&&!writes.has(block.opcode))continue;
+   for(const [key,field] of Object.entries(block.fields??{})){
+    const type=referenceType(block.opcode,key);
+    if(type===''||type==='list')ids.add(field.id);
+   }
+  }
+  return ids;
+ };
+ const before=refs(target.blocks._blocks,true),after=refs(graph.blocks);
+ const owners=new Set([target,vm.runtime.getTargetForStage()]);
+ const shared=new Set(),sensed=new Set();
+ for(const other of vm.runtime.targets){
+  if(other===target||!other.isOriginal)continue;
+  for(const id of refs(other.blocks._blocks))shared.add(id);
+  for(const block of Object.values(other.blocks._blocks)){
+   if(block.opcode==='sensing_of')sensed.add(block.fields.PROPERTY?.value);
+  }
+ }
+ const assets=[];
+ for(const owner of owners)for(const variable of Object.values(owner.variables)){
+  const {id,name,type,isCloud}=variable;
+  if(isCloud||!before.has(id)||!after.has(id)||shared.has(id)||sensed.has(name))continue;
+  assets.push({ownerId:owner.id,id,name,type});
+ }
+ return {assets,sprite:!target.isStage&&target.blocks._scripts.length>0};
+}
+function pose(target){
+ const {x,y,direction,visible}=target;
+ return {x,y,direction,visible};
+}
+function position(target,state){
+ target.setDirection(state.direction);
+ target.setXY(state.x,state.y,true); // Forced motion does not draw a pen line.
+ target.setVisible(state.visible);
+}
+function applyReset(vm,target,plan){
+ const previous={assets:[],sprite:plan.sprite?pose(target):null};
+ for(const asset of plan.assets){
+  const variable=vm.runtime.getTargetById(asset.ownerId)?.variables[asset.id];
+  if(!variable||variable.isCloud||variable.name!==asset.name||variable.type!==asset.type)continue;
+  previous.assets.push({...asset,value:structuredClone(variable.value)});
+  variable.value=asset.type==='list'?[]:0;
+ }
+ if(plan.sprite)position(target,{x:0,y:0,direction:90,visible:true});
+ return previous;
+}
+function undoReset(vm,target,previous){
+ for(const asset of previous.assets){
+  const variable=vm.runtime.getTargetById(asset.ownerId)?.variables[asset.id];
+  if(variable&&!variable.isCloud&&variable.name===asset.name&&variable.type===asset.type)variable.value=structuredClone(asset.value);
+ }
+ if(previous.sprite)position(target,previous.sprite);
+}
+export function commitGraph(vm,target,graph,pending=[],reset=null){
+ const initialPose=reset?.sprite?pose(target):null;
  const item={targetId:target.id,graph:{blocks:structuredClone(target.blocks._blocks),scripts:[...target.blocks._scripts]},variables:[]};
  const variables=variableSnapshot(vm,target);
  try{
@@ -39,20 +101,23 @@ export function commitGraph(vm,target,graph,pending=[]){
    item.variables.push(variable);
   }
   applyGraph(vm,target,graph);
+  if(reset)item.reset=applyReset(vm,target,reset);
   item.appliedGraph={blocks:structuredClone(target.blocks._blocks),scripts:[...target.blocks._scripts]};
   return item;
  }catch(error){
-  try{rollback(vm,target,item.graph,variables);}catch(rollbackError){error.rollbackError=rollbackError;}
+  try{if(initialPose)position(target,initialPose);rollback(vm,target,item.graph,variables);}catch(rollbackError){error.rollbackError=rollbackError;}
   if(error.rollbackError)error.code='ROLLBACK_FAILED';else if(!error.code)error.code='APPLY_FAILED';
   throw error;
  }
 }
 export function undoGraph(vm,target,item){
+ const initialPose=item.reset?.sprite?pose(target):null;
  const before={blocks:structuredClone(target.blocks._blocks),scripts:[...target.blocks._scripts]},variables=variableSnapshot(vm,target),retained=[];
  const stable=value=>JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
  if(item.appliedGraph&&stable(before)!==stable(item.appliedGraph)){const error=new Error('反映後にブロックが編集されたため、安全に戻せません。現在の作品を保存して確認してください');error.code='STALE_UNDO';throw error;}
  try{
   applyGraph(vm,target,item.graph);
+  if(item.reset)undoReset(vm,target,item.reset);
   for(const asset of item.variables??[]){
    const owner=vm.runtime.getTargetById?.(asset.target.id)??asset.target,variable=owner.variables[asset.id];
    if(!variable)continue;
@@ -60,7 +125,7 @@ export function undoGraph(vm,target,item){
    owner.deleteVariable(asset.id);
   }
   vm.emitWorkspaceUpdate();vm.runtime.emitProjectChanged();return retained;
- }catch(error){try{rollback(vm,target,before,variables);}catch(rollbackError){error.rollbackError=rollbackError;}if(error.rollbackError)error.code='ROLLBACK_FAILED';throw error;}
+ }catch(error){try{if(initialPose)position(target,initialPose);rollback(vm,target,before,variables);}catch(rollbackError){error.rollbackError=rollbackError;}if(error.rollbackError)error.code='ROLLBACK_FAILED';throw error;}
 }
 export function assertPreview(preview,{source,targetId,context}){
  if(!preview||preview.source!==source||preview.targetId!==targetId||preview.context!==context){const error=new Error('コードまたは反映先が変わりました。もう一度検証してください');error.code='STALE_PREVIEW';throw error;}

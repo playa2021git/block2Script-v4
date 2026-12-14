@@ -1,7 +1,7 @@
 import {compileCode} from '../native-scratch/bridge.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {commitGraph,assertPreview,studentError} from '../native-scratch/safety.js';
+import {commitGraph,assertPreview,studentError,planReset} from '../native-scratch/safety.js';
 function fixture(fail){
  const original={a:{id:'a',opcode:'event_whenflagclicked',inputs:{},fields:{},next:null,parent:null,topLevel:true}};
  const target={id:'sprite',variables:{},blocks:{_blocks:structuredClone(original),_scripts:['a'],resetCache(){}},createVariable(id,name,type){this.variables[id]={id,name,type};},deleteVariable(id){delete this.variables[id];}};
@@ -80,4 +80,22 @@ test('all unknown commands are grouped, with argument-compatible candidates only
  const result=studentError(error,'Block2Script Script',{isExtensionLoaded:()=>true});
  assert.match(result.text,/2・3・7行目/);assert.match(result.text,/pen_changePenColorParamBy/);
  assert.doesNotMatch(result.text,/pen_setPenSizeTo|AIに相談:/);
+});
+
+test('reset excludes shared, cloud, read-only and unrelated data',()=>{
+ const {target,vm}=fixture(false);
+ const field=(id,opcode='data_setvariableto')=>({opcode,fields:{VARIABLE:{id}}});
+ const stage={id:'stage',isOriginal:true,isStage:true,variables:{},blocks:{_blocks:{shared:field('shared','data_variable')},_scripts:[]}};
+ vm.runtime.getTargetForStage=()=>stage;
+ vm.runtime.targets=[target,stage];
+ const graph={blocks:{}};
+ for(const id of ['shared','cloud','read','old','reused']){
+  stage.variables[id]={id,name:id,type:'',isCloud:id==='cloud',value:9};
+  target.blocks._blocks[id]=id==='read'?field(id,'data_variable'):field(id);
+  if(id!=='old')graph.blocks[id]=field(id,'data_variable');
+ }
+ const reset=planReset(vm,target,graph);
+ assert.deepEqual(reset.assets.map(a=>a.id),['reused']);
+ assert.equal(reset.sprite,true);
+ assert.equal(planReset(vm,stage,graph).sprite,false);
 });

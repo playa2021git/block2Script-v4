@@ -5,7 +5,7 @@ import {buildSpecification,buildRepairRequest,diagnoseEnvironment} from './lesso
 import {APP_NAME,DSL_NAME,EDITOR_BASE,SCRIPT_LIMITS} from './config.js';
 document.title = `${APP_NAME} | Blocks ⇄ Script`; 
 import {exportCode,exportCodeWithMap,compileCode,applyGraph} from './bridge.js';
-import {commitGraph,undoGraph,assertPreview,studentError} from './safety.js';
+import {planReset,commitGraph,undoGraph,assertPreview,studentError} from './safety.js';
 import {planReferences,withWorkspaceReferenceIds} from './references.js';
 import {datedFilename} from './filenames.js';
 import {RecoveryStore,captureDrafts,mapDrafts} from './recovery.js';
@@ -164,6 +164,19 @@ function validate(){
   const count=Object.keys(preview.graph.blocks).length,oldCount=Object.keys(target.blocks._blocks).length;
   const warning=count===0?'空のコードです。現在のブロックをすべて取り除きます。':Object.values(preview.graph.blocks).some(b=>b.opcode==='control_forever')?'ずっと繰り返す処理があります。必要なときは赤い停止ボタンで止めてください。':'';
   const display=$('#preview');display.textContent=(target.isStage?'ステージ':'スプライト')+'「'+target.getName()+'」の '+oldCount+' ブロックを '+count+' ブロックに置き換えます。 '+warning;
+  if(studentMode){
+   const reset=planReset(vm,target,preview.graph);
+   if(reset.sprite||reset.assets.length){
+    const label=document.createElement('label'),choice=document.createElement('input');
+    choice.type='checkbox';choice.id='reset-apply';choice.checked=true;
+    label.append(choice,' 初期化して反映');
+    const details=document.createElement('div');
+    const names=type=>reset.assets.filter(a=>a.type===type).map(a=>a.name).join('、');
+    const changes=[reset.sprite?'中央・右向き・表示に戻す':'',names('')?'0にする変数：'+names(''):'',names('list')?'空にするリスト：'+names('list'):''].filter(Boolean);
+    const update=()=>{details.textContent=choice.checked?changes.join(' ／ '):'現在の値とスプライトの状態を維持します。';};
+    choice.onchange=update;update();display.prepend(label,details);
+   }
+  }
   for(const [type,label] of [['','変数'],['list','リスト']]){
    const planned=preview.pending.filter(p=>p.type===type);if(!planned.length)continue;
    const title=document.createElement('p'),list=document.createElement('ul');title.textContent='新しく作る'+label+'：'+planned.length+'個（'+(target.isStage?'全体用':'このスプライト用')+'）';
@@ -172,7 +185,7 @@ function validate(){
   const messages=preview.pending.filter(p=>p.type==='broadcast_msg').length;
   if(messages){const info=document.createElement('p');info.textContent='新しく作るメッセージ：'+messages+'個';display.appendChild(info);}
   if(preview.pending.some(p=>p.type!=='broadcast_msg')){const info=document.createElement('p');info.textContent='「Scratchへ反映」を押すと、自動で作成します。';display.appendChild(info);}
-  $('#preview').hidden=false;$('#apply').disabled=false;$('#copy-repair').hidden=true;
+  $('#preview').hidden=false;display.scrollTop=0;$('#apply').disabled=false;$('#copy-repair').hidden=true;
   status('コードの確認ができました。反映先と内容を確認して「Scratchへ反映」を押してください');return true;
  }catch(error){showError(error);return false;}
 }
@@ -181,9 +194,10 @@ async function apply(){
  try{
   const target=vm.editingTarget;if(target.id!==currentId){invalidatePreview();const error=new Error('反映先が変わりました');error.code='STALE_PREVIEW';throw error;}
   const result=studentMode?assertPreview(preview,{source:editor.state.doc.toString(),targetId:target.id,context:targetContext(target)}):prepareGraph();
+  const reset=studentMode&&$('#reset-apply')?.checked?planReset(vm,target,result.graph):null;
   operationBusy=true;$('#apply').disabled=true;await saveCheckpoint('反映前');
   assertPreview(result,{source:editor.state.doc.toString(),targetId:vm.editingTarget.id,context:targetContext(vm.editingTarget)});
-  updating=true;const snapshot=withWorkspaceEventsPaused(()=>commitGraph(vm,target,result.graph,result.pending));
+  updating=true;const snapshot=withWorkspaceEventsPaused(()=>commitGraph(vm,target,result.graph,result.pending,reset));
   undoStack.push(snapshot);if(undoStack.length>30)undoStack.shift();
   updating=false;dirty=false;schemaCache.clear();drafts.delete(currentId);base=structuredClone(target.blocks._blocks);invalidatePreview();
   generateCode(target);status('⇄ ScriptをScratch本体へ反映しました');$('#target').textContent=(target.isStage?'ステージ':'スプライト')+': '+target.getName()+' · '+Object.keys(base).length+' ブロック';return true;
