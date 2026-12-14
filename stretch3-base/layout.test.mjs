@@ -59,7 +59,8 @@ try {
     await page.selectOption('#part2','vibrator');
     await call('setDigitalOut',{PIN:'1',LEVEL:'true'});
     await call('setAnalogOut',{PIN:'2',LEVEL:60});
-    await page.waitForFunction(()=>document.querySelector('#port1 .module output').value === 'ON');
+    await page.waitForFunction(()=>document.querySelector('#port1 .module output').value === 'ON' &&
+        document.querySelector('#port2 .module output')?.value === '60%');
     assert.equal(await page.locator('#port2 .module output').innerText(),'60%');
     await page.check('#scaleToggle');
     await page.locator('#mass').fill('320');
@@ -80,7 +81,7 @@ try {
         assert.equal(await page.locator('.pins b:visible').count(),5);
         assert.equal(await page.locator('#leds i:visible').count(),25);
         await page.locator('.pcb button').last().click();
-        assert.ok(await page.evaluate(()=>runtime.peripheralExtensions.microbitMore.buttonEvents.B.CLICK));
+        assert.ok(await page.evaluate(()=>runtime.peripheralExtensions.microbitMore.getButtonEventTimestamp('B','CLICK')));
     }
     await page.locator('#board > label input').first().fill('255');
     assert.equal(await page.evaluate(()=>runtime._primitives.microbitMore_getLightLevel({},{})),100);
@@ -96,6 +97,10 @@ try {
             }
             blocks.createBlock({id,opcode,parent,next,inputs,fields:{},shadow:false,topLevel:!parent,x:10,y:10});
         }
+        block('logo','microbitMore_whenTouchEvent',null,'logoLed',{NAME:'LOGO',EVENT:'DOWN'});
+        block('logoLed','microbitMore_displayMatrix','logo',null,{MATRIX:'0100000000000000000000000'});
+        block('right','microbitMore_whenGesture',null,'rightLed',{GESTURE:'TILT_RIGHT'});
+        block('rightLed','microbitMore_displayMatrix','right',null,{MATRIX:'0010000000000000000000000'});
         block('hat','microbitMore_whenButtonEvent',null,'led',{NAME:'A',EVENT:'DOWN'});
         block('led','microbitMore_displayMatrix','hat',null,{MATRIX:'1000000000000000000000000'});
         document.querySelector('iframe').contentWindow.scratchNative.vm.emitWorkspaceUpdate();
@@ -104,9 +109,31 @@ try {
     await page.click('#run');
     await page.locator('.pcb button').first().click();
     await page.waitForFunction(()=>document.querySelector('#leds i').style.opacity === '1');
-    assert.ok(await page.evaluate(()=>runtime.peripheralExtensions.microbitMore.buttonEvents.A.CLICK));
+    assert.ok(await page.evaluate(()=>runtime.peripheralExtensions.microbitMore.getButtonEventTimestamp('A','CLICK')));
     assert.equal(await page.locator('#leds i').first().evaluate(el=>el.style.opacity),'1');
     assert.equal(await page.evaluate(()=>runtime._primitives.microbitMore_getTemperature({},{})),24);
+    await page.locator('.touch-pad').hover();
+    await page.mouse.down();
+    assert.equal(await call('isPinTouched',{NAME:'LOGO'}),true);
+    await page.waitForFunction(()=>document.querySelectorAll('#leds i')[1].style.opacity==='1');
+    await page.mouse.up();
+    assert.equal(await call('isPinTouched',{NAME:'LOGO'}),false);
+    const pcb = page.locator('.pcb');
+    const {x,y,width,height} = await pcb.boundingBox();
+    await page.mouse.move(x+width/2,y+height/2);
+    await page.mouse.down();
+    await page.mouse.move(x+width*.9,y+height/2);
+    assert.equal(await call('getRoll',{}),60);
+    assert.equal(await call('getAcceleration',{AXIS:'x'}),866);
+    assert.ok(await pcb.evaluate(el=>el.style.transform.includes('rotateY')));
+    await page.waitForFunction(()=>document.querySelectorAll('#leds i')[2].style.opacity==='1');
+    await page.mouse.up();
+    assert.equal(await call('getAcceleration',{AXIS:'z'}),-1000);
+    await pcb.focus();
+    await page.keyboard.down('ArrowUp');
+    assert.equal(await call('getPitch',{}),60);
+    await page.keyboard.up('ArrowUp');
+    assert.equal(await call('getPitch',{}),0);
     for (const id of [6,4,2,3,1]) {
         await pick(id);
         assert.equal(await page.evaluate(()=>document.body.scrollWidth),1366);

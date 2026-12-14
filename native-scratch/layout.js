@@ -30,9 +30,10 @@ export function setupLayouts(native) {
     dock.innerHTML = `<strong>micro:bit V2</strong>
       <div id="sizes"><button>小</button><button>中</button><button>大</button></div>
       <button id="signal"></button>
-      <div class="pcb">
+      <div class="pcb" tabindex="0" role="group" aria-label="基板をドラッグまたは矢印キーで傾ける">
+        <span class="touch-pad" role="button" tabindex="0" aria-label="ロゴ"></span>
         <div class="components" aria-hidden="true">
-          <span class="usb"></span><span class="touch-pad"></span><span class="mic"></span>
+          <span class="usb"></span><span class="mic"></span>
           <div class="pins">${['0','1','2','3V','GND'].map(pin=>'<b>'+pin+'</b>').join('')}</div>
         </div>
         <button>A</button><div id="leds">${'<span><i></i></span>'.repeat(25)}</div><button>B</button></div>
@@ -270,14 +271,50 @@ export function setupLayouts(native) {
         if (!dock.hidden && board.mode === 'idle') $('#connection').showModal();
     };
     const inputs = [...dock.querySelectorAll(':scope > label input')];
-    const buttons = [...dock.querySelectorAll('.pcb button')];
+    const pcb = dock.querySelector('.pcb');
+    const logo = pcb.querySelector('.touch-pad');
+    const buttons = [...pcb.querySelectorAll('button'), logo];
+    let drag;
+    function tilt(pitch,roll) {
+        board.tilt(pitch,roll);
+        pcb.style.transform = pitch || roll ?
+            `perspective(850px) rotateX(${pitch/2}deg) rotateY(${roll/2}deg)` : '';
+    }
+    pcb.onpointerdown = e=>{
+        if (board.mode !== 'virtual' || drag || e.target.closest('button,.touch-pad')) return;
+        drag = {id:e.pointerId,x:e.clientX,y:e.clientY};
+        pcb.setPointerCapture(e.pointerId);
+    };
+    pcb.onpointermove = e=>{
+        if (drag?.id !== e.pointerId) return;
+        const angle = delta=>Math.round(Math.max(-60,Math.min(60,delta*180/pcb.offsetWidth)));
+        tilt(angle(drag.y-e.clientY),angle(e.clientX-drag.x));
+    };
+    function releaseTilt() {
+        drag = null;
+        tilt(0,0);
+    }
+    pcb.onlostpointercapture = e=>{if (drag?.id === e.pointerId) releaseTilt();};
+    pcb.onkeydown = e=>{
+        if (board.mode !== 'virtual' || e.target !== pcb || !e.key.startsWith('Arrow')) return;
+        e.preventDefault();
+        tilt(e.key==='ArrowUp'?60:e.key==='ArrowDown'?-60:0,
+            e.key==='ArrowRight'?60:e.key==='ArrowLeft'?-60:0);
+    };
+    pcb.onkeyup = e=>{if (e.key.startsWith('Arrow')) releaseTilt();};
+    pcb.onblur = releaseTilt;
+    window.addEventListener('blur',()=>{
+        if (!board || board.mode !== 'virtual') return;
+        releaseTilt();
+        for (const name of board.pressed) board.press(name,false);
+    });
     inputs[0].oninput = e=>board.light = +e.target.value;
     inputs[1].oninput = e=>board.temperature = +e.target.value;
     buttons.forEach(button=>{
-        const press = down=>board.press(button.textContent,down);
+        const press = down=>board.press(button===logo?'LOGO':button.textContent,down);
         button.onpointerdown = e=>{button.setPointerCapture(e.pointerId);press(true);};
         button.onlostpointercapture = button.onblur = ()=>press(false);
-        button.onkeydown = e=>{if ([' ','Enter'].includes(e.key)) press(true);};
+        button.onkeydown = e=>{if ([' ','Enter'].includes(e.key)) {e.preventDefault();press(true);}};
         button.onkeyup = ()=>press(false);
     });
     const dots = [...dock.querySelectorAll('i')];
@@ -312,12 +349,15 @@ export function setupLayouts(native) {
         if ($('#signal').textContent !== label) {
             $('#signal').textContent = $('#link').textContent = label;
             $('#notice').textContent = board.mode === 'sync' ? '実機入力・LEDは送信指示を表示' :
-                virtual ? '入力元は仮想基板です' : '接続状態を押して選択';
+                virtual ? '金色のロゴをタッチ／基板をドラッグまたは矢印キーで傾ける' : '接続状態を押して選択';
             if (board.mode === 'lost' && !$('#connection').open) $('#connection').showModal();
         }
+        if (!virtual && pcb.style.transform) releaseTilt();
+        pcb.tabIndex = logo.tabIndex = virtual ? 0 : -1;
+        logo.setAttribute('aria-disabled',String(!virtual));
         buttons.forEach(button=>{
             button.disabled = !virtual;
-            button.classList.toggle('pressed',device.isButtonPressed(button.textContent));
+            button.classList.toggle('pressed',button===logo ? device.isTouched('LOGO') : device.isButtonPressed(button.textContent));
         });
         inputs.forEach((input,i)=>{
             input.disabled = !virtual;

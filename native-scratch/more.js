@@ -69,6 +69,30 @@ export function attachMore(vm, device, paint) {
     let transport;
     let lastState = 0;
     let sequence = 0;
+    // Microbit More snapshots the event tables on a timer. Publish virtual
+    // events during hat evaluation so that timer cannot consume them first.
+    const pending = new Map();
+    function publishOnRead(method, table) {
+        const originalRead = device[method].bind(device);
+        device[method] = (...args) => {
+            if (virtual() && pending.size) {
+                const key = args.join(':');
+                const event = pending.get(key);
+                if (event) {
+                    pending.delete(key);
+                    if (performance.now() <= event.until) {
+                        table(args)[args.at(-1)] = event.id;
+                    }
+                }
+            }
+            return originalRead(...args);
+        };
+    }
+    function queue(key) {
+        pending.set(key,{id:++sequence,until:performance.now()+1000});
+    }
+    publishOnRead('getButtonEventTimestamp', ([name])=>device.buttonEvents[name]);
+    publishOnRead('getGestureEventTimestamp', ()=>device.gestureEvents);
     const batches = new WeakMap();
     const commands = new WeakMap();
     const virtual = () => board.mode === 'virtual';
@@ -78,6 +102,13 @@ export function attachMore(vm, device, paint) {
     function change(mode) {
         generation++;
         armed = false;
+        if (virtual() || mode === 'virtual') {
+            // Scratch polls timestamps even after a transport change.
+            for (const events of Object.values(device.buttonEvents || {})) {
+                for (const key of Object.keys(events)) delete events[key];
+            }
+            device.gestureEvents = {};
+        }
         board.mode = mode;
         board.setShield(false);
         board.ports.forEach((_,pin)=>board.selectPart(pin,'auto'));
@@ -85,7 +116,10 @@ export function attachMore(vm, device, paint) {
             device.receivedData = {};
             device._pinEvents = {};
         }
+        pending.clear();
         board.pressed.clear();
+        board.pitch = board.roll = 0;
+        orientation = 'FACE_UP';
         paint(Array(25).fill(0));
         vm.stopAll();
     }
@@ -140,6 +174,32 @@ export function attachMore(vm, device, paint) {
         device[method] = (...args) => virtual() ? simulate(...args) : real(...args);
     }
     const settle = () => new Promise(resolve=>setTimeout(resolve,30));
+    let orientation = 'FACE_UP';
+    board.pitch = board.roll = 0;
+    board.tilt = (pitch, roll) => {
+        if (!virtual()) return;
+        board.pitch = pitch;
+        board.roll = roll;
+        const next = Math.max(Math.abs(pitch), Math.abs(roll)) < 35 ? 'FACE_UP' :
+            Math.abs(roll) >= Math.abs(pitch) ? (roll > 0 ? 'TILT_RIGHT' : 'TILT_LEFT') :
+                (pitch > 0 ? 'TILT_UP' : 'TILT_DOWN');
+        if (next !== orientation) {
+            queue(next);
+            orientation = next;
+        }
+    };
+    intercept('isTouched', name => board.pressed.has(name));
+    intercept('readPitch', () => board.pitch);
+    intercept('readRoll', () => board.roll);
+    intercept('readAcceleration', axis => {
+        // Project gravity onto the board axes in milli-g.
+        const p = board.pitch * Math.PI / 180;
+        const r = board.roll * Math.PI / 180;
+        return Math.round(1000 * ({
+            x: Math.sin(r) * Math.cos(p), y: -Math.sin(p),
+            z: -Math.cos(r) * Math.cos(p), absolute: 1
+        })[axis]);
+    });
     intercept('readAnalogIn', async pin => {
         const port = board.ports[pin];
         return port?.part === 'soil' ? port.value : 0;
@@ -192,14 +252,13 @@ export function attachMore(vm, device, paint) {
     device.isButtonPressed = name => virtual() ? board.pressed.has(name) : original.isButtonPressed(name);
     board.press = (name, down) => {
         if (!virtual() || board.pressed.has(name) === down) return;
-        const events = device.buttonEvents[name];
         if (down) {
             board.pressed.add(name);
-            events.DOWN = ++sequence;
+            queue(name+':DOWN');
         } else {
             board.pressed.delete(name);
-            events.UP = ++sequence;
-            events.CLICK = ++sequence;
+            queue(name+':UP');
+            queue(name+':CLICK');
         }
     };
     return board;
