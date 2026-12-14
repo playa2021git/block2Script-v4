@@ -208,16 +208,18 @@ export function setupLayouts(native) {
         }).join('');
     }
     let view = 1;
-    const names = ['① 標準','② Scratch','③ 比較','④ Script','⑤ ブロック＋基板','⑥ Script＋基板'];
+    const names = ['① 標準','② Scratch','③ 比較','④ Script','⑤ ブロック＋基板','⑥ Script＋基板',
+        '⑦ ブロック＋実行＋基板','⑧ Script＋実行＋基板'];
     const previews = [['ブロック','実行','Script'],['ブロック','実行'],['ブロック','Script'],
-        ['Script','実行'],['ブロック','基板'],['Script','基板']];
+        ['Script','実行'],['ブロック','基板'],['Script','基板'],
+        ['ブロック','実行','基板'],['Script','実行','基板']];
     function layout(id) {
         if (id > 4 && !board) return;
         view = id;
         document.body.dataset.view = id;
         $('#choose').textContent = names[id-1]+' ▾';
         $('#sprite').hidden = ![3,5,6].includes(id);
-        const code = ![2,5].includes(id);
+        const code = ![2,5,7].includes(id);
         $('#panel').hidden = !code;
         $('#panel').style.display = code ? 'flex' : 'none';
         $('#resize').hidden = id !== 1;
@@ -226,14 +228,15 @@ export function setupLayouts(native) {
         dock.hidden = id < 5;
         $('#compact').hidden = id !== 3 || !board;
         document.body.classList.remove('compact');
-        $('#palette').hidden = id !== 3;
+        $('#palette').hidden = ![3,7].includes(id);
         doc.body.classList.toggle('compare',id === 3);
         style.textContent = `
             html,body,body > div[class*="index_app_"] {min-width:0!important}
             .compare .blocklyFlyout,.compare .blocklyToolboxDiv,
             .compare .blocklyFlyoutScrollbar {visibility:hidden}
+            ${id === 7 ? '[class*="gui_editor-wrapper_"]{flex:1 1 0!important;min-width:0}' : ''}
         ` + ([3,5].includes(id) ? '[class*="gui_stage-and-target-wrapper_"]{display:none!important}' :
-            id === 4 ? '[class*="gui_editor-wrapper_"]{display:none!important}' : '');
+            [4,8].includes(id) ? '[class*="gui_editor-wrapper_"]{display:none!important}' : '');
         requestAnimationFrame(()=>frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('resize')));
         try { localStorage.setItem('b2s.v2.view',id); } catch {}
     }
@@ -389,7 +392,7 @@ export function setupLayouts(native) {
             $('#link').hidden = false;
             $('#compact').hidden = view !== 3;
             for (const item of document.querySelectorAll('#layouts button')) item.hidden = false;
-            if ([5,6].includes(saved) && view === 1) layout(saved);
+            if ([5,6,7,8].includes(saved) && view === 1) layout(saved);
         }
         board.poll();
         const virtual = board.mode === 'virtual';

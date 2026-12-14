@@ -13,6 +13,7 @@ try {
         await page.locator('#layouts div button').nth(id-1).click();
         await page.waitForSelector('body[data-view="'+id+'"]');
     };
+    assert.equal(await page.locator("#layouts div button:not([hidden])").count(),4);
     await pick(3);
     await page.evaluate(async ()=>{
         const native = document.querySelector('iframe').contentWindow.scratchNative;
@@ -28,6 +29,65 @@ try {
         await page.waitForFunction(value=>document.querySelector('#port0 .servo output').textContent === value,angle+'°');
         assert.ok(await page.locator('#port0 .servo').isVisible());
     }
+    // Feed deterministic nose positions to PoseNet2Scratch without camera permission or a model download.
+    await page.evaluate(async ()=>{
+        const native = document.querySelector('#scratch-frame').contentWindow.scratchNative;
+        const manager = native.vm.extensionManager;
+        const register = manager._registerInternalExtension;
+        const video = runtime.ioDevices.video;
+        const enable = video.enableVideo;
+        try {
+            video.enableVideo = ()=>new Promise(()=>{});
+            manager._registerInternalExtension = function(instance) {
+                window.pose = instance;
+                return register.call(this,instance);
+            };
+            await native.stretch.load('posenet2scratch');
+        } finally {
+            manager._registerInternalExtension = register;
+            video.enableVideo = enable;
+        }
+        window.stageCanvas = runtime.renderer.canvas;
+        const {blocks} = runtime.getEditingTarget();
+        const add = (id,opcode,parent,next,children={})=>{
+            const inputs = {};
+            for (const [name,block] of Object.entries(children)) inputs[name]={name,block,shadow:null};
+            blocks.createBlock({id,opcode,parent,next,inputs,fields:{},shadow:false,topLevel:!parent,x:20,y:20});
+        };
+        add('track','event_whenflagclicked',null,'loop');
+        add('loop','control_forever','track',null,{SUBSTACK:'servo'});
+        add('servo','microbitMore_setServo','loop',null,{PIN:'pin',ANGLE:'nose'});
+        add('nose','posenet2scratch_getNoseX','servo',null);
+        blocks.createBlock({id:'pin',opcode:'text',parent:'servo',next:null,inputs:{},
+            fields:{TEXT:{name:'TEXT',value:'0'}},shadow:true,topLevel:false});
+        native.vm.emitWorkspaceUpdate();
+    });
+    for (const [id,angle] of [[7,40],[8,140]]) {
+        await pick(id);
+        await page.evaluate(value=>{
+            const x = 240+(runtime.ioDevices.video.mirror===false ? value : -value);
+            pose.keypoints = [{position:{x,y:180}}];
+        },angle);
+        if (id===7) await page.click('#run');
+        await page.waitForFunction(value=>document.querySelector('#port0 .servo output')?.value===value,angle+'°');
+        assert.equal(await page.locator('#panel').isVisible(),id===8);
+        assert.equal(await page.frameLocator('#scratch-frame').locator('[class*="gui_editor-wrapper_"]').isVisible(),id===7);
+        if (id===8) await page.waitForFunction(()=>document.querySelector('#panel .cm-content')?.textContent.includes('getNoseX'));
+        for (const size of ['小','中','大']) {
+            await page.locator('#sizes button').getByText(size,{exact:true}).click();
+            await page.waitForFunction(()=>{
+                const frame = document.querySelector('#scratch-frame');
+                const rect = stageCanvas.getBoundingClientRect();
+                const servo = document.querySelector('#port0 .servo').getBoundingClientRect();
+                return stageCanvas===runtime.renderer.canvas && rect.width>=240 && rect.left>=0 &&
+                    rect.right<=frame.clientWidth && servo.width>0 && servo.bottom<=innerHeight &&
+                    document.body.scrollWidth===innerWidth;
+            });
+        }
+    }
+    await page.click('#halt');
+    await page.locator('#sizes button').getByText('中',{exact:true}).click();
+    await pick(5);
     await page.selectOption('#part0','pir');
     const high = ()=>page.evaluate(()=>runtime._primitives.microbitMore_isPinHigh({PIN:'0'},{}));
     assert.equal(await high(),false);
