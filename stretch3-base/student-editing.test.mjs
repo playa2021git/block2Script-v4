@@ -128,3 +128,36 @@ test('applying a new broadcast renders the sender and receiver in Scratch', asyn
     await page.frameLocator('#scratch-frame').locator('[class*="green-flag_green-flag_"]').click();
     await page.waitForFunction(() => document.querySelector('#scratch-frame').contentWindow.scratchNative.vm.editingTarget.x === 77);
 });
+
+test('replacing a running forever loop keeps the stage drawing after apply and undo', async () => {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await openEditor();
+    await page.evaluate(() => {
+        const {vm} = document.querySelector('#scratch-frame').contentWindow.scratchNative;
+        window.vm = vm;
+        const renderer = vm.runtime.renderer;
+        const draw = renderer.draw.bind(renderer);
+        renderer.draw = () => { window.framesDrawn++; return draw(); };
+        window.framesDrawn = 0;
+    });
+    for (const x of [120, 50]) {
+        await edit(`scratch.script({x:30,y:20},()=>{
+            scratch.event_whenflagclicked({});
+            scratch.motion_setx({X:${x}});
+            scratch.control_forever({SUBSTACK:()=>{scratch.control_wait({DURATION:1});}});
+        });`);
+        await page.click('#validate');
+        await page.click('#apply');
+        await page.waitForFunction(() => document.querySelector('#status').textContent.includes('反映しました'));
+        await page.click('#run');
+        await page.waitForFunction(value => vm.editingTarget.x === value, x, {timeout:5000});
+        await page.waitForTimeout(200);
+        assert.equal(errors[0], undefined);
+        await page.waitForFunction(() => vm.runtime._scriptGlowsPreviousFrame.length > 0);
+    }
+    await page.click('#undo');
+    await page.evaluate(() => { window.framesDrawn = 0; });
+    await page.waitForFunction(() => window.framesDrawn >= 3, null, {timeout:5000});
+    assert.equal(errors[0], undefined);
+});
