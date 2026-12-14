@@ -162,6 +162,9 @@ export function compileCode(code,{base={},schema=()=>null,knownOpcodes=[],uid=()
 export function applyGraph(vm,target,graph){
  const before={blocks:clone(target.blocks._blocks),scripts:[...target.blocks._scripts]};
  vm.stopAll();
+ // Replacing a graph bypasses Scratch's block deletion events. Forget old
+ // highlights before the next VM step tries to unglow a missing stack.
+ for(const id of before.scripts)vm.runtime.quietGlow?.(id);
  try{target.blocks._blocks=clone(graph.blocks);target.blocks._scripts=[...graph.scripts];target.blocks.resetCache();vm.emitWorkspaceUpdate();vm.runtime.emitProjectChanged();}
  catch(e){target.blocks._blocks=before.blocks;target.blocks._scripts=before.scripts;target.blocks.resetCache();vm.emitWorkspaceUpdate();throw e;}
  return before;

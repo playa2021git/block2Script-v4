@@ -128,3 +128,86 @@ test('applying a new broadcast renders the sender and receiver in Scratch', asyn
     await page.frameLocator('#scratch-frame').locator('[class*="green-flag_green-flag_"]').click();
     await page.waitForFunction(() => document.querySelector('#scratch-frame').contentWindow.scratchNative.vm.editingTarget.x === 77);
 });
+
+test('replacing a running forever loop keeps the stage drawing after apply and undo', async () => {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await openEditor();
+    await page.evaluate(() => {
+        const {vm} = document.querySelector('#scratch-frame').contentWindow.scratchNative;
+        window.vm = vm;
+        const renderer = vm.runtime.renderer;
+        const draw = renderer.draw.bind(renderer);
+        renderer.draw = () => { window.framesDrawn++; return draw(); };
+        window.framesDrawn = 0;
+    });
+    for (const x of [120, 50]) {
+        await edit(`scratch.script({x:30,y:20},()=>{
+            scratch.event_whenflagclicked({});
+            scratch.motion_setx({X:${x}});
+            scratch.control_forever({SUBSTACK:()=>{scratch.control_wait({DURATION:1});}});
+        });`);
+        await page.click('#validate');
+        await page.click('#apply');
+        await page.waitForFunction(() => document.querySelector('#status').textContent.includes('反映しました'));
+        await page.click('#run');
+        await page.waitForFunction(value => vm.editingTarget.x === value, x, {timeout:5000});
+        await page.waitForTimeout(200);
+        assert.equal(errors[0], undefined);
+        await page.waitForFunction(() => vm.runtime._scriptGlowsPreviousFrame.length > 0);
+    }
+    await page.click('#undo');
+    await page.evaluate(() => { window.framesDrawn = 0; });
+    await page.waitForFunction(() => window.framesDrawn >= 3, null, {timeout:5000});
+    assert.equal(errors[0], undefined);
+});
+
+test('student apply can reset reused data and sprite state, undo it, or keep it', async () => {
+    await openEditor();
+    const state = () => page.evaluate(() => {
+        const t = document.querySelector('#scratch-frame').contentWindow.scratchNative.vm.editingTarget;
+        const values = Object.fromEntries(Object.values(t.variables).map(v=>[v.name,v.value]));
+        return [t.x,t.y,t.direction,t.visible,values.済,values.履歴,values.教材];
+    });
+    async function apply() {
+        await page.click('#apply');
+        await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('反映しました'));
+    }
+    await edit(`scratch.script({},()=>{
+        scratch.event_whenflagclicked({});
+        scratch.data_setvariableto({VARIABLE:"済",VALUE:1});
+        scratch.data_addtolist({LIST:"履歴",ITEM:55});
+        scratch.data_addtolist({LIST:"教材",ITEM:99});
+        scratch.motion_setx({X:120});
+        scratch.motion_pointindirection({DIRECTION:45});
+        scratch.looks_hide({});
+    });`);
+    await page.click('#validate');
+    await apply();
+    await page.click('#run');
+    await page.waitForFunction(()=>!document.querySelector('#scratch-frame').contentWindow.scratchNative.vm.editingTarget.visible);
+    const before = await state();
+    assert.deepEqual(before,[120,0,45,false,1,[55],[99]]);
+    const replacement = `scratch.script({},()=>{
+        scratch.event_whenflagclicked({});
+        scratch.data_changevariableby({VARIABLE:"済",VALUE:1});
+        scratch.data_addtolist({LIST:"履歴",ITEM:77});
+    });`;
+    await edit(replacement);
+    await page.click('#validate');
+    assert.ok(await page.isChecked('#reset-apply'));
+    assert.match(await page.innerText('#preview'),/履歴/);
+    assert.deepEqual(await state(),before);
+    await apply();
+    assert.deepEqual(await state(),[0,0,90,true,0,[],[99]]);
+    await page.click('#run');
+    await page.waitForFunction(()=>Object.values(document.querySelector('#scratch-frame').contentWindow.scratchNative.vm.editingTarget.variables).some(v=>v.name==='済' && v.value===1));
+    assert.deepEqual(await state(),[0,0,90,true,1,[77],[99]]);
+    await page.click('#undo');
+    assert.deepEqual(await state(),before);
+    await edit(replacement);
+    await page.click('#validate');
+    await page.uncheck('#reset-apply');
+    await apply();
+    assert.deepEqual(await state(),before);
+});
