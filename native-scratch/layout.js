@@ -37,79 +37,163 @@ export function setupLayouts(native) {
         </div>
         <button>A</button><div id="leds">${'<span><i></i></span>'.repeat(25)}</div><button>B</button></div>
       <section id="accessory" hidden>
+        <div id="shield" hidden><strong>Grove Shield</strong>
+          <div><b>P0</b><b>P1</b><b>P2</b><b>P8</b><b>I²C</b></div>
+        </div>
+        <div id="assembly">
         <div id="wiring" hidden>
           <svg viewBox="0 0 400 106" aria-label="信号、3V 電源 赤、GND 青" role="img"></svg>
           <div id="devices"></div>
         </div>
+        <div id="scale" hidden>
+          <output id="weight"></output>
+          <label>荷重（g）<input id="mass" type="range" min="0" max="5000"></label>
+          <button id="tare">0 g に合わせる</button>
+        </div>
+        </div>
+        <label><input id="shieldToggle" type="checkbox"> Grove Shield</label>
+        <label><input id="scaleToggle" type="checkbox"> 重量センサ (I²C)</label>
         <div id="parts"></div>
+        <small id="conflict" hidden>超音波距離センサにはP1を空けてください。</small>
       </section>
       <label>明るさ <output></output><input type="range" min="0" max="255"></label>
       <label>温度 <output></output><input type="range" min="-20" max="60"></label>
       <small id="notice"></small>`;
     let board;
+    const pins = [0,1,2,8];
     const signalPins = [22,111,200];
-    const colors = ['#d1a0ff','#ffca60','#5ae4b3'];
-    const devices = signalPins.map((_,pin)=>{
+    const colors = ['#d1a0ff','#ffca60','#5ae4b3','#ff9980'];
+    const devices = {};
+    for (const pin of pins) {
         const label = document.createElement('label');
-        label.innerHTML = 'P'+pin+' <select id="part'+pin+'"><option value="auto">自動（サーボ）</option>'+
-            '<option value="servo">サーボモーター</option><option value="pir">人感センサー</option>'+
-            '<option value="none">取り外す</option></select>';
+        label.innerHTML = 'P'+pin+' <select id="part'+pin+'"></select>';
         $('#parts').append(label);
         const select = label.querySelector('select');
+        const choices = {auto:'自動（サーボ）',servo:'サーボ SG90',pir:'人感センサー'};
+        if (pin !== 8) choices.soil = '土壌水分';
+        if (pin === 0) choices.distance = '超音波距離 P0＋P1';
+        if (pin === 1) choices.echo = 'Echo（P0と使用中）';
+        choices.pump = 'マイクロポンプ · Grove';
+        choices.vibrator = '振動モータ · Grove';
+        choices.none = '取り外す';
+        for (const [key,name] of Object.entries(choices)) select.add(new Option(name,key));
         select.onchange = ()=>board.selectPart(pin,select.value);
         const item = document.createElement('div');
         item.id = 'port'+pin;
         item.hidden = true;
         item.innerHTML = '<div class="servo"><div class="motor"><div class="arm"></div></div>'+
             '<output></output></div><button class="pir" aria-label="P'+pin+' 人感センサー"><span></span><b></b></button>'+
-            '<strong style="color:'+colors[pin]+'">P'+pin+'</strong>';
+            '<div class="module"><span></span><output></output></div>'+
+            '<strong style="color:'+colors[pins.indexOf(pin)]+'">P'+pin+'</strong>';
         $('#devices').append(item);
         const pir = item.querySelector('.pir');
         pir.onclick = ()=>{
             const port = board.ports[pin];
-            if (board.mode === 'virtual' && port.part === 'pir') port.motion = !port.motion;
+            if (board.mode === 'virtual' && port?.part === 'pir') port.motion = !port.motion;
         };
-        return {item,select,pir};
-    });
+        const adjust = document.createElement('div');
+        adjust.innerHTML = '<label><output></output><input type="range"></label>';
+        $('#parts').append(adjust);
+        const slider = adjust.querySelector('input');
+        slider.oninput = ()=>{
+            const port = board.ports[pin];
+            port.value = slider.valueAsNumber;
+            if (port.part === 'distance') board.measure();
+        };
+        devices[pin] = {item,select,pir,adjust,slider};
+    }
+    $('#shieldToggle').onchange = event=>board.setShield(event.target.checked);
+    $('#scaleToggle').onchange = event=>board.mountScale(event.target.checked);
+    $('#mass').oninput = event=>board.weigh(event.target.valueAsNumber);
+    $('#tare').onclick = ()=>board.weigh(board.scale.mass,true);
     let connections;
     function renderPorts(virtual) {
         $('#accessory').hidden = !virtual;
         if (!virtual) return;
+        const {shield,scale,ports} = board;
+        $('#shieldToggle').checked = shield;
+        $('#shield').hidden = !shield;
+        $('#scaleToggle').checked = !!scale.enabled;
+        $('#scale').hidden = !scale.enabled;
+        $('#assembly').classList.toggle('with-scale',!!scale.enabled);
+        if (scale.enabled) {
+            const text = (scale.mass-scale.offset)+' g';
+            if ($('#weight').value !== text) $('#weight').value = text;
+            $('#mass').value = scale.mass;
+        }
         const active = [];
-        board.ports.forEach(({part,angle,motion},pin)=>{
-            const {item,select,pir} = devices[pin];
-            if (select.value !== part) select.value = part;
-            const sensor = part === 'pir';
-            item.hidden = !(sensor || part === 'servo' || (part === 'auto' && angle !== null));
-            if (item.hidden) return;
+        const paired = ports[0].part === 'distance';
+        const busy = ports[1].angle !== null || !['auto','none','echo'].includes(ports[1].part);
+        devices[0].select.querySelector('[value=distance]').disabled = busy;
+        $('#conflict').hidden = !busy;
+        devices[1].select.disabled = paired;
+        devices[1].select.querySelector('[value=echo]').hidden = !paired;
+        for (const pin of pins) {
+            const {item,select,pir,adjust,slider} = devices[pin];
+            const port = ports[pin];
+            select.parentElement.hidden = !port;
+            const {part,angle,motion,value,level} = port || {};
+            adjust.hidden = part !== 'soil' && part !== 'distance';
+            if (!adjust.hidden) {
+                const soil = part === 'soil';
+                slider.min = soil ? 0 : 2;
+                slider.max = soil ? 1023 : 400;
+                slider.value = value;
+                const text = soil ? '湿 → 乾　'+value+' / '+Math.round(value*1000/1024)/10+'%' : '距離 '+value+' cm';
+                if (slider.previousSibling.value !== text) slider.previousSibling.value = text;
+            }
+            if (port && select.value !== part) select.value = part;
+            item.hidden = !port || part === 'none' || part === 'echo' || (part === 'auto' && angle === null);
+            if (item.hidden) continue;
             active.push(pin);
-            item.querySelector('.servo').hidden = sensor;
-            pir.hidden = !sensor;
-            if (sensor) {
-                if (pir.getAttribute('aria-pressed') !== String(motion)) {
-                    pir.setAttribute('aria-pressed',motion);
-                    pir.querySelector('b').textContent = motion ? '人あり' : '人なし';
-                }
-            } else {
-                const output = item.querySelector('output');
+            const servo = part === 'servo' || part === 'auto';
+            item.querySelector('.servo').hidden = !servo;
+            pir.hidden = part !== 'pir';
+            const module = item.querySelector('.module');
+            module.hidden = servo || part === 'pir';
+            if (servo) {
+                const output = item.querySelector('.servo output');
                 const degrees = angle ?? 90;
                 if (output.value !== degrees+'°') {
                     item.querySelector('.arm').style.transform = 'rotate('+(degrees-90)+'deg)';
                     output.value = degrees+'°';
                 }
+            } else if (part === 'pir') {
+                if (pir.getAttribute('aria-pressed') !== String(motion)) {
+                    pir.setAttribute('aria-pressed',motion);
+                    pir.querySelector('b').textContent = motion ? '人あり' : '人なし';
+                }
+            } else {
+                const text = {soil:value,distance:value+'cm',pump:level?'ON':'OFF',vibrator:level+'%'}[part];
+                if (module.dataset.kind !== part) {
+                    module.dataset.kind = part;
+                    module.querySelector('span').title = {soil:'土壌水分',distance:'距離',pump:'ポンプ',vibrator:'振動'}[part];
+                }
+                module.classList.toggle('running',!!level);
+                module.style.setProperty('--speed',(0.35-level*0.003)+'s');
+                const output = module.querySelector('output');
+                if (output.value !== String(text)) output.value = text;
             }
-        });
-        if (connections === active.join()) return;
-        connections = active.join();
+        }
+        const key = [shield,scale.enabled,paired,...active].join();
+        if (connections === key) return;
+        connections = key;
         $('#wiring').hidden = !active.length;
         $('#wiring svg').innerHTML = active.map((pin,index)=>{
-            const center = 400*(index+0.5)/active.length;
-            return [signalPins[pin],289,378].map((start,wire)=>{
-                const end = center+(wire-1)*13;
-                const bend = 22+index*13+wire*5;
-                const color = [colors[pin],'#ff636b','#55cafa'][wire];
-                return '<path fill="none" stroke="'+color+'" stroke-width="5" d="M'+start+
-                    ' 0 V12 C'+start+' '+bend+' '+end+' '+bend+' '+end+' 92 V106"/>';
+            const center = (scale.enabled ? 352 : 400)*(index+0.5)/active.length;
+            const slot = pins.indexOf(pin);
+            const start = 40+slot*80;
+            const starts = shield ? [start-10,start,start+10] : [signalPins[pin],289,378];
+            const strokes = [colors[slot],'#ff636b','#55cafa'];
+            if (pin===0 && paired) {
+                starts.push(shield ? 120 : signalPins[1]);
+                strokes.push(colors[1]);
+            }
+            return starts.map((x,wire)=>{
+                const end = center+(wire-1)*11;
+                const bend = 22+index*12+wire*5;
+                return '<path fill="none" stroke="'+strokes[wire]+'" stroke-width="5" d="M'+x+
+                    ' 0 V12 C'+x+' '+bend+' '+end+' '+bend+' '+end+' 92 V106"/>';
             }).join('');
         }).join('');
     }
@@ -185,7 +269,7 @@ export function setupLayouts(native) {
         sizes[0].click();
         if (!dock.hidden && board.mode === 'idle') $('#connection').showModal();
     };
-    const inputs = [...dock.querySelectorAll('input')];
+    const inputs = [...dock.querySelectorAll(':scope > label input')];
     const buttons = [...dock.querySelectorAll('.pcb button')];
     inputs[0].oninput = e=>board.light = +e.target.value;
     inputs[1].oninput = e=>board.temperature = +e.target.value;

@@ -4,9 +4,65 @@ export function attachMore(vm, device, paint) {
     for (const key of ['readLightLevel','readTemperature','isButtonPressed','displayPixels',
         'setPinServo','readDigitalLevel','sendCommandSet','sendCommand','scan','updateState']) original[key] = device[key].bind(device);
     const board = {mode:'idle', light:128, temperature:24, pressed:new Set()};
-    board.ports = Array.from({length:3},()=>({part:'auto',angle:null,motion:false}));
+    const makePort = part => ({part,angle:null,motion:false,level:0,value:part==='soil'?821:50});
+    board.ports = [makePort('auto'),makePort('auto'),makePort('auto')];
+    const groveParts = ['pump','vibrator'];
+    const scale = {mass:0,offset:0};
+    board.scale = scale;
+    board.shield = false;
+    let previousEchoPort;
+    board.setShield = enabled => {
+        board.shield = enabled;
+        if (enabled) {
+            board.ports[8] ??= makePort('none');
+            return;
+        }
+        if (scale.enabled) board.mountScale(false);
+        for (const [pin,port] of board.ports.entries()) {
+            if (port && groveParts.includes(port.part)) board.selectPart(pin,'none');
+        }
+        board.ports.length = 3;
+    };
     board.selectPart = (pin,part) => {
-        board.ports[pin] = {part,angle:null,motion:false};
+        if (part === 'echo') return;
+        if (part === 'distance' && (pin !== 0 || !['none','auto'].includes(board.ports[1].part)
+            || board.ports[1].angle !== null)) return;
+        if (pin === 1 && board.ports[0].part === 'distance') return;
+        if (pin === 0 && board.ports[0].part === 'distance') {
+            board.ports[1] = previousEchoPort;
+            delete device._pinEvents[1]?.[4];
+            delete device.receivedData.distance;
+        }
+        if (groveParts.includes(part)) board.setShield(true);
+        board.ports[pin] = makePort(part);
+        if (part === 'distance') {
+            previousEchoPort = board.ports[1];
+            board.ports[1] = makePort('echo');
+            board.measure();
+        }
+    };
+    let stamp = 0;
+    const publish = (label,content) => {
+        device.receivedData[label] = {content,timestamp:++stamp};
+    };
+    board.measure = () => {
+        const cm = board.ports[0].value;
+        publish('distance',cm);
+        device._pinEvents[1] ??= {};
+        device._pinEvents[1][4] = {value:Math.round(cm*58),timestamp:++stamp};
+    };
+    board.mountScale = enabled => {
+        if (enabled) board.setShield(true);
+        scale.enabled = enabled;
+        scale.mass = scale.offset = 0;
+        if (enabled) publish('weight',0);
+        else delete device.receivedData.weight;
+    };
+    board.weigh = (mass,tare=false) => {
+        if (!scale.enabled) return;
+        scale.mass = mass;
+        if (tare) scale.offset = mass;
+        publish('weight',mass-scale.offset);
     };
     let generation = 0;
     let armed = false;
@@ -23,7 +79,12 @@ export function attachMore(vm, device, paint) {
         generation++;
         armed = false;
         board.mode = mode;
+        board.setShield(false);
         board.ports.forEach((_,pin)=>board.selectPart(pin,'auto'));
+        if (mode === 'virtual') {
+            device.receivedData = {};
+            device._pinEvents = {};
+        }
         board.pressed.clear();
         paint(Array(25).fill(0));
         vm.stopAll();
@@ -74,6 +135,35 @@ export function attachMore(vm, device, paint) {
     };
     device.sendCommand = command => allowed() && commands.get(command) === generation
         ? original.sendCommand(command) : Promise.resolve();
+    function intercept(method, simulate) {
+        const real = device[method].bind(device);
+        device[method] = (...args) => virtual() ? simulate(...args) : real(...args);
+    }
+    const settle = () => new Promise(resolve=>setTimeout(resolve,30));
+    intercept('readAnalogIn', async pin => {
+        const port = board.ports[pin];
+        return port?.part === 'soil' ? port.value : 0;
+    });
+    intercept('setPinOutput',(pin,on)=>{
+        const port = board.ports[pin];
+        if (port?.part === 'distance' && on) board.measure();
+        if (['pump','vibrator'].includes(port?.part)) port.level = on ? 100 : 0;
+        return settle();
+    });
+    intercept('setPinPWM',(pin,value)=>{
+        const port = board.ports[pin];
+        if (port?.part === 'vibrator') port.level = Math.round(value*100/1024);
+        return settle();
+    });
+    intercept('sendData',(label,data)=>{
+        if (scale.enabled && (label === 'tare' || (label === 'cmd' && String(data).trim().toLowerCase() === 'tare'))) {
+            board.weigh(scale.mass,true);
+        }
+        return settle();
+    });
+    vm.runtime.on('PROJECT_STOP_ALL',()=>{
+        if (virtual()) board.ports.forEach(port=>{port.level = 0;});
+    });
     device.setPinServo = (pin, angle, ...args) => {
         if (!virtual()) return original.setPinServo(pin, angle, ...args);
         const port = board.ports[pin];

@@ -162,3 +162,28 @@ body.compact #sizes {display:none}
 #devices .pir span {width:min(65cqw,48px);height:auto;aspect-ratio:1.25}
 #parts label {display:flex;align-items:center;justify-content:center;gap:6px;margin:6px 0}
 #parts select {width:min(80%,175px);font-size:13px}
+#shield {background:#112328;border:2px solid #526569;border-top:9px solid #080c12;border-radius:5px;padding-top:5px}
+#shield div {display:flex;justify-content:space-around;margin:8px 0 0}
+#shield b {background:#f4ecd9;color:#243340;font-size:clamp(10px,4cqw,14px);width:17%;border-bottom:5px double #988679}
+#board #accessory input[type=checkbox] {width:auto;accent-color:#9a80ff}
+#board #accessory label {margin:7px auto}
+#scale {position:relative;background:#f4f6fb;color:#152033;margin:18px auto 6px;padding:10px;border-radius:9px;border-top:6px solid #b2c2d4}
+#assembly {position:relative;display:flow-root}
+.with-scale #devices {width:88%}
+.with-scale::before {content:'';position:absolute;left:90%;top:0;bottom:10px;width:10px;transform:translateX(-50%);background:linear-gradient(90deg,#f3cc54 25%,white 25% 50%,#ef5757 50% 75%,#080b11 75%)}
+.module {margin:0 1px}
+#parts > div label {display:block}
+#parts > div output {font-size:12px}
+#parts > div input {display:block}
+#weight {display:block;background:#112333;color:#70f0cc;padding:6px;font:600 20px monospace}
+.module {background:#196b60;border-radius:5px;padding:6px 0;font-size:clamp(10px,17cqw,14px)}
+.module span {display:block;width:65%;max-width:52px;aspect-ratio:1;margin:0 auto 4px}
+[data-kind=distance] span {background:radial-gradient(circle,#122133 27%,#cfdce3 29% 43%,transparent 45%) left center/50% 100% repeat-x}
+[data-kind=soil] span {background:linear-gradient(90deg,transparent 20%,#e6c570 20% 34%,transparent 34% 66%,#e6c570 66% 80%,transparent 80%);border-top:8px solid #263031}
+[data-kind=pump] span {background:linear-gradient(90deg,#8297aa,#e2ecf9,#8297aa);border-radius:25%;border-top:8px solid #233047}
+[data-kind=pump].running span {background:repeating-linear-gradient(#97faff 0 5px,#0b97ef 5px 12px);animation:flow .45s linear infinite}
+[data-kind=vibrator] span {border-radius:50%;background:radial-gradient(circle at 40% 40%,#fff,#708793 65%,#253449)}
+[data-kind=vibrator].running span {animation:buzz var(--speed) linear infinite alternate}
+@keyframes flow {to {background-position:0 -12px}}
+@keyframes buzz {from {transform:translateX(-2px)} to {transform:translateX(2px)}}
+@media(prefers-reduced-motion:reduce){.module.running span {animation:none}}

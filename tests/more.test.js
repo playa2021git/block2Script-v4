@@ -9,6 +9,7 @@ test('simulator isolates output and new physical sessions require fresh state an
     const writes = [];
     const device = {
         buttonEvents:{A:{},B:{}},
+        readAnalogIn(){},setPinOutput(){},setPinPWM(){},sendData(){},
         setPinServo(){writes.push("servo");}, readDigitalLevel:()=>1,
         readLightLevel:()=>255, readTemperature:()=>20, isButtonPressed:()=>false,
         scan(){this._ble = {};},
@@ -62,7 +63,7 @@ test('simulator isolates output and new physical sessions require fresh state an
 
 test('all 64 assignments isolate virtual inputs and servo angles', async()=>{
     const device = {};
-    for (const method of ['readLightLevel','readTemperature','isButtonPressed','displayPixels',
+    for (const method of ['readAnalogIn','setPinOutput','setPinPWM','sendData','readLightLevel','readTemperature','isButtonPressed','displayPixels',
         'setPinServo','readDigitalLevel','sendCommandSet','sendCommand','scan','updateState']) {
         device[method] = ()=>assert.fail('unexpected hardware access: '+method);
     }
