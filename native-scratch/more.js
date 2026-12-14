@@ -4,6 +4,15 @@ export function attachMore(vm, device, paint) {
     for (const key of ['readLightLevel','readTemperature','isButtonPressed','displayPixels',
         'setPinServo','readDigitalLevel','sendCommandSet','sendCommand','scan','updateState']) original[key] = device[key].bind(device);
     const board = {mode:'idle', light:128, temperature:24, pressed:new Set()};
+    board.sensors = {heading:0, sound:0, x:0, y:0, z:0};
+    let oscillator, gain;
+    function silence() {
+        oscillator?.stop();
+        oscillator?.disconnect();
+        gain?.disconnect();
+        oscillator = gain = null;
+        board.tone = '';
+    }
     const makePort = part => ({part,angle:null,motion:false,level:0,value:part==='soil'?821:50});
     board.ports = [makePort('auto'),makePort('auto'),makePort('auto')];
     const groveParts = ['pump','vibrator'];
@@ -100,6 +109,7 @@ export function attachMore(vm, device, paint) {
     const fresh = () => live() && board.mode === 'sync' && performance.now()-lastState < 2500;
 
     function change(mode) {
+        silence();
         generation++;
         armed = false;
         if (virtual() || mode === 'virtual') {
@@ -188,6 +198,39 @@ export function attachMore(vm, device, paint) {
             orientation = next;
         }
     };
+    intercept('readCompassHeading', ()=>board.sensors.heading);
+    intercept('configMic', async enabled=>enabled);
+    intercept('readSoundLevel', ()=>board.sensors.sound * 255 / 100);
+    intercept('readMagneticForce', axis=>{
+        const {x,y,z} = board.sensors;
+        return axis === 'absolute' ? Math.round(Math.hypot(x,y,z)) : board.sensors[axis];
+    });
+    intercept('playTone', (frequency,volume)=>{
+        const engine = vm.runtime.audioEngine;
+        const context = engine?.audioContext;
+        if (!context || context.state === 'closed' || !Number.isFinite(frequency) ||
+            frequency <= 0 || frequency >= context.sampleRate/2 || !(volume > 0)) {
+            silence();
+            return settle();
+        }
+        if (context.state === 'suspended') context.resume().catch(()=>{});
+        if (!oscillator) {
+            oscillator = context.createOscillator();
+            gain = context.createGain();
+            gain.gain.value = 0;
+            oscillator.connect(gain);
+            gain.connect(engine.inputNode);
+            oscillator.start();
+        }
+        oscillator.frequency.value = frequency;
+        gain.gain.setTargetAtTime(volume * 0.0015,context.currentTime,0.005);
+        board.tone = frequency+' Hz · '+volume+'%';
+        return settle();
+    });
+    intercept('stopTone', ()=>{silence();return settle();});
+    vm.runtime.on('PROJECT_STOP_ALL',silence);
+    vm.runtime.on('PROJECT_LOADED',silence);
+    vm.runtime.on('RUNTIME_DISPOSED',silence);
     intercept('isTouched', name => board.pressed.has(name));
     intercept('readPitch', () => board.pitch);
     intercept('readRoll', () => board.roll);

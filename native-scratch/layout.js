@@ -59,6 +59,15 @@ export function setupLayouts(native) {
       </section>
       <label>明るさ <output></output><input type="range" min="0" max="255"></label>
       <label>温度 <output></output><input type="range" min="-20" max="60"></label>
+      <output id="speaker" hidden></output>
+      <details id="sensors" hidden>
+        <summary>方位・音の大きさ・磁力</summary>
+        <label>北からの角度 <output></output><input id="heading" type="range" max="359" data-unit="°"></label>
+        <label>音の大きさ <output></output><input id="sound" type="range" max="100" data-unit="%"></label>
+        <small>周囲の音をスライダーで再現します</small>
+        ${['x','y','z'].map(axis=>`<label>磁力 ${axis.toUpperCase()} <output></output>
+          <input id="mag-${axis}" type="range" min="-500" max="500" data-unit=" µT"></label>`).join('')}
+      </details>
       <small id="notice"></small>`;
     let board;
     const pins = [0,1,2,8];
@@ -242,7 +251,10 @@ export function setupLayouts(native) {
     $('#palette').onclick = ()=>doc.body.classList.toggle('compare');
     $('#toggle').onclick = ()=>layout(view === 1 ? 2 : 1);
     $('#choose').onclick = ()=>$('#layouts').showModal();
-    $('#run').onclick = ()=>vm.greenFlag();
+    $('#run').onclick = ()=>{
+        if (board?.mode === 'virtual') vm.runtime.audioEngine?.audioContext?.resume().catch(()=>{});
+        vm.greenFlag();
+    };
     $('#halt').onclick = ()=>vm.stopAll();
     $('#sprite').onchange = event=>vm.setEditingTarget(event.target.value);
     $('#link').onclick = $('#signal').onclick = ()=>$('#connection').showModal();
@@ -271,6 +283,16 @@ export function setupLayouts(native) {
         if (!dock.hidden && board.mode === 'idle') $('#connection').showModal();
     };
     const inputs = [...dock.querySelectorAll(':scope > label input')];
+    const sensors = $('#sensors');
+    const speaker = $('#speaker');
+    const sensorControls = [...sensors.querySelectorAll('input')];
+    for (const input of sensorControls) {
+        input.oninput = ()=>{
+            if (board.mode !== 'virtual') return;
+            board.sensors[input.id.replace('mag-','')] = input.valueAsNumber;
+            input.previousElementSibling.value = input.value+input.dataset.unit;
+        };
+    }
     const pcb = dock.querySelector('.pcb');
     const logo = pcb.querySelector('.touch-pad');
     const buttons = [...pcb.querySelectorAll('button'), logo];
@@ -351,6 +373,19 @@ export function setupLayouts(native) {
             $('#notice').textContent = board.mode === 'sync' ? '実機入力・LEDは送信指示を表示' :
                 virtual ? '金色のロゴをタッチ／基板をドラッグまたは矢印キーで傾ける' : '接続状態を押して選択';
             if (board.mode === 'lost' && !$('#connection').open) $('#connection').showModal();
+        }
+        if (sensors.hidden && virtual) {
+            for (const input of sensorControls) {
+                input.value = board.sensors[input.id.replace('mag-','')];
+                input.oninput();
+            }
+        }
+        sensors.hidden = !virtual;
+        speaker.hidden = !virtual || !board.tone;
+        if (!speaker.hidden) {
+            const status = vm.runtime.audioEngine.audioContext.state === 'running' ?
+                '♪ '+board.tone : '音声を有効にするには実行を押してください';
+            if (speaker.value !== status) speaker.value = status;
         }
         if (!virtual && pcb.style.transform) releaseTilt();
         pcb.tabIndex = logo.tabIndex = virtual ? 0 : -1;

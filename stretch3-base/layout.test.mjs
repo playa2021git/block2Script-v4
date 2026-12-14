@@ -134,12 +134,47 @@ try {
     assert.equal(await call('getPitch',{}),60);
     await page.keyboard.up('ArrowUp');
     assert.equal(await call('getPitch',{}),0);
+    await page.click('#sensors summary');
+    await page.fill('#heading','271');
+    await page.fill('#sound','73');
+    await page.fill('#mag-x','-30');
+    await page.fill('#mag-y','40');
+    await page.fill('#mag-z','120');
+    assert.equal(await call('getCompassHeading',{}),271);
+    assert.equal(await call('getSoundLevel',{}),73);
+    assert.equal(await call('getMagneticForce',{AXIS:'x'}),-30);
+    assert.equal(await call('getMagneticForce',{AXIS:'absolute'}),130);
+    await page.evaluate(()=>{
+        const engine = runtime.audioEngine;
+        const meter = engine.audioContext.createAnalyser();
+        engine.inputNode.connect(meter);
+        window.peakHz = ()=>{
+            const bins = new Uint8Array(meter.frequencyBinCount);
+            meter.getByteFrequencyData(bins);
+            return bins.indexOf(Math.max(...bins))*meter.context.sampleRate/meter.fftSize;
+        };
+        meter.smoothingTimeConstant = 0;
+    });
+    await call('playTone',{FREQ:440,VOL:50});
+    await page.waitForFunction(()=>Math.abs(peakHz()-440)<15);
+    await page.waitForFunction(()=>document.querySelector('#speaker').value.includes('440 Hz'));
+    await call('stopTone',{});
+    await page.waitForFunction(()=>peakHz()===0);
+    await call('playTone',{FREQ:880,VOL:30});
+    await page.waitForFunction(()=>Math.abs(peakHz()-880)<15);
+    await page.click('#halt');
+    await page.waitForFunction(()=>peakHz()===0);
     for (const id of [6,4,2,3,1]) {
         await pick(id);
         assert.equal(await page.evaluate(()=>document.body.scrollWidth),1366);
         if (id === 3) assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument
             .querySelector('[class*="gui_editor-wrapper_"]').offsetWidth),683);
     }
+    await call('playTone',{FREQ:440,VOL:25});
+    await page.waitForFunction(()=>Math.abs(peakHz()-440)<15);
+    await page.click('#link');
+    await page.click('#disconnect');
+    await page.waitForFunction(()=>peakHz()===0);
     assert.deepEqual(errors,[]);
 } finally {
     await browser.close();
