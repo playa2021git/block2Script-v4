@@ -198,3 +198,10 @@ body.compact #sizes {display:none}
 #sensors summary {cursor:pointer;font-weight:600}
 #sensors output,#speaker {color:#81e8da;font-variant-numeric:tabular-nums}
 #sensors input {display:block;width:100%;accent-color:#81e8da}
+
+/* Keep the live Scratch stage between the editor and the simulator. */
+body:is([data-view="7"],[data-view="8"]) #independent {display:none}
+body:is([data-view="7"],[data-view="8"]) #board {order:2;max-width:30vw;flex-shrink:0}
+body[data-view="7"] #scratch-frame {min-width:0}
+body[data-view="8"] #scratch-frame {order:1;flex:0 0 430px;min-width:0}
+body[data-view="8"] #panel {flex:1;min-width:0;max-width:none}
