@@ -30,9 +30,10 @@ export function setupLayouts(native) {
     dock.innerHTML = `<strong>micro:bit V2</strong>
       <div id="sizes"><button>小</button><button>中</button><button>大</button></div>
       <button id="signal"></button>
-      <div class="pcb">
+      <div class="pcb" tabindex="0" role="group" aria-label="基板をドラッグまたは矢印キーで傾ける">
+        <span class="touch-pad" role="button" tabindex="0" aria-label="ロゴ"></span>
         <div class="components" aria-hidden="true">
-          <span class="usb"></span><span class="touch-pad"></span><span class="mic"></span>
+          <span class="usb"></span><span class="mic"></span>
           <div class="pins">${['0','1','2','3V','GND'].map(pin=>'<b>'+pin+'</b>').join('')}</div>
         </div>
         <button>A</button><div id="leds">${'<span><i></i></span>'.repeat(25)}</div><button>B</button></div>
@@ -58,6 +59,15 @@ export function setupLayouts(native) {
       </section>
       <label>明るさ <output></output><input type="range" min="0" max="255"></label>
       <label>温度 <output></output><input type="range" min="-20" max="60"></label>
+      <output id="speaker" hidden></output>
+      <details id="sensors" hidden>
+        <summary>方位・音の大きさ・磁力</summary>
+        <label>北からの角度 <output></output><input id="heading" type="range" max="359" data-unit="°"></label>
+        <label>音の大きさ <output></output><input id="sound" type="range" max="100" data-unit="%"></label>
+        <small>周囲の音をスライダーで再現します</small>
+        ${['x','y','z'].map(axis=>`<label>磁力 ${axis.toUpperCase()} <output></output>
+          <input id="mag-${axis}" type="range" min="-500" max="500" data-unit=" µT"></label>`).join('')}
+      </details>
       <small id="notice"></small>`;
     let board;
     const pins = [0,1,2,8];
@@ -241,7 +251,10 @@ export function setupLayouts(native) {
     $('#palette').onclick = ()=>doc.body.classList.toggle('compare');
     $('#toggle').onclick = ()=>layout(view === 1 ? 2 : 1);
     $('#choose').onclick = ()=>$('#layouts').showModal();
-    $('#run').onclick = ()=>vm.greenFlag();
+    $('#run').onclick = ()=>{
+        if (board?.mode === 'virtual') vm.runtime.audioEngine?.audioContext?.resume().catch(()=>{});
+        vm.greenFlag();
+    };
     $('#halt').onclick = ()=>vm.stopAll();
     $('#sprite').onchange = event=>vm.setEditingTarget(event.target.value);
     $('#link').onclick = $('#signal').onclick = ()=>$('#connection').showModal();
@@ -270,14 +283,60 @@ export function setupLayouts(native) {
         if (!dock.hidden && board.mode === 'idle') $('#connection').showModal();
     };
     const inputs = [...dock.querySelectorAll(':scope > label input')];
-    const buttons = [...dock.querySelectorAll('.pcb button')];
+    const sensors = $('#sensors');
+    const speaker = $('#speaker');
+    const sensorControls = [...sensors.querySelectorAll('input')];
+    for (const input of sensorControls) {
+        input.oninput = ()=>{
+            if (board.mode !== 'virtual') return;
+            board.sensors[input.id.replace('mag-','')] = input.valueAsNumber;
+            input.previousElementSibling.value = input.value+input.dataset.unit;
+        };
+    }
+    const pcb = dock.querySelector('.pcb');
+    const logo = pcb.querySelector('.touch-pad');
+    const buttons = [...pcb.querySelectorAll('button'), logo];
+    let drag;
+    function tilt(pitch,roll) {
+        board.tilt(pitch,roll);
+        pcb.style.transform = pitch || roll ?
+            `perspective(850px) rotateX(${pitch/2}deg) rotateY(${roll/2}deg)` : '';
+    }
+    pcb.onpointerdown = e=>{
+        if (board.mode !== 'virtual' || drag || e.target.closest('button,.touch-pad')) return;
+        drag = {id:e.pointerId,x:e.clientX,y:e.clientY};
+        pcb.setPointerCapture(e.pointerId);
+    };
+    pcb.onpointermove = e=>{
+        if (drag?.id !== e.pointerId) return;
+        const angle = delta=>Math.round(Math.max(-60,Math.min(60,delta*180/pcb.offsetWidth)));
+        tilt(angle(drag.y-e.clientY),angle(e.clientX-drag.x));
+    };
+    function releaseTilt() {
+        drag = null;
+        tilt(0,0);
+    }
+    pcb.onlostpointercapture = e=>{if (drag?.id === e.pointerId) releaseTilt();};
+    pcb.onkeydown = e=>{
+        if (board.mode !== 'virtual' || e.target !== pcb || !e.key.startsWith('Arrow')) return;
+        e.preventDefault();
+        tilt(e.key==='ArrowUp'?60:e.key==='ArrowDown'?-60:0,
+            e.key==='ArrowRight'?60:e.key==='ArrowLeft'?-60:0);
+    };
+    pcb.onkeyup = e=>{if (e.key.startsWith('Arrow')) releaseTilt();};
+    pcb.onblur = releaseTilt;
+    window.addEventListener('blur',()=>{
+        if (!board || board.mode !== 'virtual') return;
+        releaseTilt();
+        for (const name of board.pressed) board.press(name,false);
+    });
     inputs[0].oninput = e=>board.light = +e.target.value;
     inputs[1].oninput = e=>board.temperature = +e.target.value;
     buttons.forEach(button=>{
-        const press = down=>board.press(button.textContent,down);
+        const press = down=>board.press(button===logo?'LOGO':button.textContent,down);
         button.onpointerdown = e=>{button.setPointerCapture(e.pointerId);press(true);};
         button.onlostpointercapture = button.onblur = ()=>press(false);
-        button.onkeydown = e=>{if ([' ','Enter'].includes(e.key)) press(true);};
+        button.onkeydown = e=>{if ([' ','Enter'].includes(e.key)) {e.preventDefault();press(true);}};
         button.onkeyup = ()=>press(false);
     });
     const dots = [...dock.querySelectorAll('i')];
@@ -312,12 +371,28 @@ export function setupLayouts(native) {
         if ($('#signal').textContent !== label) {
             $('#signal').textContent = $('#link').textContent = label;
             $('#notice').textContent = board.mode === 'sync' ? '実機入力・LEDは送信指示を表示' :
-                virtual ? '入力元は仮想基板です' : '接続状態を押して選択';
+                virtual ? '金色のロゴをタッチ／基板をドラッグまたは矢印キーで傾ける' : '接続状態を押して選択';
             if (board.mode === 'lost' && !$('#connection').open) $('#connection').showModal();
         }
+        if (sensors.hidden && virtual) {
+            for (const input of sensorControls) {
+                input.value = board.sensors[input.id.replace('mag-','')];
+                input.oninput();
+            }
+        }
+        sensors.hidden = !virtual;
+        speaker.hidden = !virtual || !board.tone;
+        if (!speaker.hidden) {
+            const status = vm.runtime.audioEngine.audioContext.state === 'running' ?
+                '♪ '+board.tone : '音声を有効にするには実行を押してください';
+            if (speaker.value !== status) speaker.value = status;
+        }
+        if (!virtual && pcb.style.transform) releaseTilt();
+        pcb.tabIndex = logo.tabIndex = virtual ? 0 : -1;
+        logo.setAttribute('aria-disabled',String(!virtual));
         buttons.forEach(button=>{
             button.disabled = !virtual;
-            button.classList.toggle('pressed',device.isButtonPressed(button.textContent));
+            button.classList.toggle('pressed',button===logo ? device.isTouched('LOGO') : device.isButtonPressed(button.textContent));
         });
         inputs.forEach((input,i)=>{
             input.disabled = !virtual;

@@ -8,7 +8,12 @@ test('simulator isolates output and new physical sessions require fresh state an
     let stops = 0;
     const writes = [];
     const device = {
-        buttonEvents:{A:{},B:{}},
+        buttonEvents:{A:{},B:{},LOGO:{}}, gestureEvents:{},
+        configMic:async()=>false, readSoundLevel:()=>17, readMagneticForce:()=>18,
+        readCompassHeading:()=>19, playTone:()=>writes.push('tone'), stopTone:()=>writes.push('stop'),
+        getButtonEventTimestamp(name,event){return this.buttonEvents[name][event];},
+        getGestureEventTimestamp(name){return this.gestureEvents[name];},
+        isTouched:()=>false, readPitch:()=>0, readRoll:()=>0, readAcceleration:()=>0,
         readAnalogIn(){},setPinOutput(){},setPinPWM(){},sendData(){},
         setPinServo(){writes.push("servo");}, readDigitalLevel:()=>1,
         readLightLevel:()=>255, readTemperature:()=>20, isButtonPressed:()=>false,
@@ -30,13 +35,33 @@ test('simulator isolates output and new physical sessions require fresh state an
     assert.equal(device.readDigitalLevel(1),0);
     board.selectPart(0,'none');
     assert.equal(device.readDigitalLevel(0),0);
+    assert.equal(await device.configMic(true),true);
+    await device.playTone(440,50);
+    await device.stopTone();
     board.press('B',true);
     assert.ok(device.isButtonPressed('B'));
     board.press('B',false);
-    assert.ok(device.buttonEvents.B.CLICK);
+    assert.ok(device.getButtonEventTimestamp('B','CLICK'));
     runtime.emit('PROJECT_START');
     device.sendCommandSet([{}]);
+    board.press('LOGO',true);
+    assert.equal(device.isTouched('LOGO'),true);
+    board.tilt(0,-45);
+    const left = device.getGestureEventTimestamp('TILT_LEFT');
+    assert.ok(left);
+    board.tilt(0,-60);
+    assert.equal(device.getGestureEventTimestamp('TILT_LEFT'),left);
     device.scan();
+    assert.equal(await device.configMic(true),false);
+    assert.equal(device.readSoundLevel(),17);
+    assert.equal(device.readMagneticForce('x'),18);
+    assert.equal(device.readCompassHeading(),19);
+    board.tilt(60,0);
+    assert.equal(device.isTouched('LOGO'),false);
+    assert.equal(device.readPitch(),0);
+    assert.equal(device.readRoll(),0);
+    assert.deepEqual(device.gestureEvents,{});
+    assert.deepEqual(device.buttonEvents.LOGO,{});
     runtime.emit('PROJECT_START');
     device.sendCommandSet([{}]);
     await device.updateState();
@@ -63,7 +88,8 @@ test('simulator isolates output and new physical sessions require fresh state an
 
 test('all 64 assignments isolate virtual inputs and servo angles', async()=>{
     const device = {};
-    for (const method of ['readAnalogIn','setPinOutput','setPinPWM','sendData','readLightLevel','readTemperature','isButtonPressed','displayPixels',
+    for (const method of ['configMic','readSoundLevel','readMagneticForce','readCompassHeading','playTone','stopTone',
+        'getButtonEventTimestamp','getGestureEventTimestamp','isTouched','readPitch','readRoll','readAcceleration','readAnalogIn','setPinOutput','setPinPWM','sendData','readLightLevel','readTemperature','isButtonPressed','displayPixels',
         'setPinServo','readDigitalLevel','sendCommandSet','sendCommand','scan','updateState']) {
         device[method] = ()=>assert.fail('unexpected hardware access: '+method);
     }

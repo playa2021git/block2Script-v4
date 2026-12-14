@@ -187,3 +187,14 @@ body.compact #sizes {display:none}
 @keyframes flow {to {background-position:0 -12px}}
 @keyframes buzz {from {transform:translateX(-2px)} to {transform:translateX(2px)}}
 @media(prefers-reduced-motion:reduce){.module.running span {animation:none}}
+
+.pcb[tabindex="0"] {touch-action:none;cursor:grab;user-select:none}
+.pcb[tabindex="0"]:active {cursor:grabbing}
+.touch-pad {z-index:2;touch-action:none}
+.touch-pad[tabindex="0"] {cursor:pointer}
+.touch-pad[tabindex="0"]:hover,.touch-pad:focus-visible {outline:2px solid #62e6de}
+.touch-pad.pressed,.touch-pad[tabindex="0"]:active {background:#087e87;filter:drop-shadow(0 0 5px #62e6de)}
+#sensors {border-top:1px solid #46546c;padding:12px 0}
+#sensors summary {cursor:pointer;font-weight:600}
+#sensors output,#speaker {color:#81e8da;font-variant-numeric:tabular-nums}
+#sensors input {display:block;width:100%;accent-color:#81e8da}
