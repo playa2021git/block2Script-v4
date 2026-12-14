@@ -21,6 +21,7 @@ test('simulator isolates output and new physical sessions require fresh state an
         isConnected(){return !!this._ble;},
         disconnect(){this._ble = null;},
         async updateState(){this.buttonState = {};},
+        displayText(){return this.sendCommandSet([{}]);},
         displayPixels(){return this.sendCommandSet([{}]);},
         sendCommandSet(batch){return this.sendCommand(batch[0]);},
         sendCommand(command){writes.push(command);}
@@ -96,7 +97,7 @@ test('simulator isolates output and new physical sessions require fresh state an
 test('all 64 assignments isolate virtual inputs and servo angles', async()=>{
     const device = {};
     for (const method of ['configMic','readSoundLevel','readMagneticForce','readCompassHeading','playTone','stopTone',
-        'getButtonEventTimestamp','getGestureEventTimestamp','isTouched','readPitch','readRoll','readAcceleration','readAnalogIn','setPinOutput','setPinPWM','sendData','readLightLevel','readTemperature','isButtonPressed','displayPixels',
+        'getButtonEventTimestamp','getGestureEventTimestamp','isTouched','readPitch','readRoll','readAcceleration','readAnalogIn','setPinOutput','setPinPWM','sendData','readLightLevel','readTemperature','isButtonPressed','displayText','displayPixels',
         'setPinServo','readDigitalLevel','sendCommandSet','sendCommand','scan','updateState']) {
         device[method] = ()=>assert.fail('unexpected hardware access: '+method);
     }
