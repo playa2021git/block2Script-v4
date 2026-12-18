@@ -28,7 +28,7 @@
 | カメラ | UNTESTED | |
 | マイク | UNTESTED | |
 | 音声認識 | UNTESTED | |
-| Web Bluetooth | UNTESTED | |
+| Web Serial（USB） | UNTESTED | |
 | IndexedDB | UNTESTED | |
 | micro:bit More | UNTESTED | |
 | ML2Scratch | UNTESTED | |
@@ -40,7 +40,7 @@
 | フィルタリング環境 | UNTESTED | |
 | カメラ権限 | UNTESTED | |
 | マイク権限 | UNTESTED | |
-| Bluetooth権限 | UNTESTED | |
+| USB シリアルポートの許可 | UNTESTED | |
 | 外部モデル取得 | UNTESTED | |
 | ページ再読込 | UNTESTED | |
 | Chromebook再起動後 | UNTESTED | |

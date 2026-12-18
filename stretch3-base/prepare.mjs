@@ -15,6 +15,21 @@ for(const ext of extensions){
  await cp(resolve(source,`scratch-vm/src/extensions/scratch3_${ext.id}`),resolve(gui,`node_modules/scratch-vm/src/extensions/scratch3_${ext.id}`),{recursive:true});
  await cp(resolve(source,`scratch-gui/src/lib/libraries/extensions/${ext.id}`),resolve(gui,`src/lib/libraries/extensions/${ext.id}`),{recursive:true});
 }
+// An unavailable network model must not crash the editor or start inference.
+for (const [id,field] of [['ml2scratch','featureExtractor'],['posenet2scratch','poseNet']]) {
+ const path=resolve(gui,'node_modules/scratch-vm/src/extensions/scratch3_'+id+'/index.js');
+ const warn="this.runtime.emit('B2S_MODEL_ERROR','"+id+"')";
+ let js=await readFile(path,'utf8');
+ if(id==='ml2scratch') {
+  js=js.replace("ml5.featureExtractor('MobileNet', () => {","ml5.featureExtractor('MobileNet', error => { if(error) return;")
+       .replace("this.devices = [{ text: 'default'", "this.featureExtractor.ready.catch(() => "+warn+");\n    this.devices = [{ text: 'default'");
+ } else {
+  js=js.replace("this.video.width = 480;","if(!this.video) { "+warn+"; return; } this.video.width = 480;")
+       .replace("this.poseNet.on('pose'", "this.poseNet.ready.catch(() => "+warn+");\n          this.poseNet.on('pose'");
+ }
+ if (!js.includes('this.'+field+'.ready.catch')) throw Error('Unexpected ML5 loader '+id);
+ await writeFile(path,js);
+}
 // TM2Scratch shares the pinned local ml5 dependency; retain upstream camera startup.
 const tmPath=resolve(gui,'node_modules/scratch-vm/src/extensions/scratch3_tm2scratch/index.js');
 let tm=await readFile(tmPath,'utf8');
@@ -68,6 +83,14 @@ moreEntry=moreEntry.replaceAll('defaultMessage:', 'default:').replace("'MicroBit
 await writeFile(moreEntryPath,moreEntry);
 await patch('node_modules/scratch-vm/src/extension-support/extension-manager.js','// Block2Script Stretch3 builtins',text=>text.replace('class ExtensionManager {',"// Block2Script Stretch3 builtins\nbuiltinExtensions.microbitMore = () => {const extension = require('../extensions/microbitMore/microbitMore.mjs').blockClass; extension.formatMessage = require('format-message'); return extension;};\nclass ExtensionManager {"));
 await patch('src/lib/libraries/extensions/index.jsx','// Block2Script Stretch3 library',text=>text.replace('export default [',"// Block2Script Stretch3 library\nimport microbitMoreEntry from './microbitMore/index.jsx';\nexport default [\n microbitMoreEntry,"));
+// Keep device selection in the parent. No transport may open from a project load.
+await cp('native-scratch/classroom.cjs',resolve(gui,'node_modules/scratch-vm/src/extensions/classroom.js'));
+await patch('node_modules/scratch-vm/src/extension-support/extension-manager.js','builtinExtensions.b2sradio',text=>text.replace('class ExtensionManager {',`
+builtinExtensions.b2sradio = () => require('../extensions/classroom').Radio;
+builtinExtensions.b2sscale = () => require('../extensions/classroom').Scale;
+class ExtensionManager {`));
+await patch('node_modules/scratch-vm/src/extensions/microbitMore/microbitMore.mjs','showStatusButton: false',text=>text.replace('showStatusButton: true','showStatusButton: false').replace('data.slice(8, 20)','data.slice(8, 19)'));
+await patch('src/lib/libraries/extensions/microbitMore/index.jsx','bluetoothRequired: false',text=>text.replace('bluetoothRequired: true','bluetoothRequired: false').replace('launchPeripheralConnectionFlow: true','launchPeripheralConnectionFlow: false'));
 const bridge=`// Explicit Block2Script connection to Stretch3's own VM and workspace.\nlet store, controller;\nconst supported={speech2scratch:{name:'Speech2Scratch',camera:false,microphone:true},cameraselector:{name:'Camera Selector',camera:true},tm2scratch:{name:'TM2Scratch',camera:true},ml2scratch:{name:'ML2Scratch',camera:true},posenet2scratch:{name:'PoseNet2Scratch',camera:true},microbitMore:{name:'micro:bit More',camera:false}};\nfunction publish(){\n if(!store||!controller)return;\n const vm=store.getState().scratchGui.vm;\n window.scratchNative={state:{store},vm,getController:()=>controller,stretch:{supported,load:id=>{if(!supported[id])return Promise.reject(new Error('未対応の拡張です'));return vm.extensionManager.loadExtensionURL(id);},startCamera:async()=>{await vm.runtime.ioDevices.video.enableVideo();if(!vm.runtime.ioDevices.video.provider?.video?.srcObject&&!vm.runtime.ioDevices.video.provider?._video?.srcObject)throw new Error('カメラの許可を確認してください');}}};\n window.parent.postMessage({type:'scratch-native-ready'},window.location.origin);\n}\nexport function connectStore(value){store=value;publish();}\nexport function connectBlocks(value){controller=value;publish();}\nexport function disconnectBlocks(value){if(controller===value)controller=null;}\n`;
 await writeFile(resolve(gui,'src/lib/block2script-bridge.js'),publicBuild?bridge.replace("cameraselector:{name:'Camera Selector',camera:true},",''):bridge);
 await patch('src/lib/app-state-hoc.jsx','import {connectStore}',text=>text.replace("import React from 'react';","import React from 'react';\nimport {connectStore} from './block2script-bridge';").replace('        componentDidUpdate (prevProps) {','        componentDidMount () {\n            if (!localesOnly) connectStore(this.store);\n        }\n        componentDidUpdate (prevProps) {'));

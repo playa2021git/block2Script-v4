@@ -6,7 +6,7 @@ import {writeFile} from 'node:fs/promises';
 const profile=resolve('stretch3-base/qa/recovery-profile');
 const options={executablePath:process.env.BLOCK2SCRIPT_BROWSER||(process.platform==='win32'?'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe':undefined),headless:true,viewport:{width:1550,height:1000}};
 const appURL=process.env.BLOCK2SCRIPT_TEST_URL||'http://127.0.0.1:5173/';
-const moduleURL=new URL(new URL(appURL).pathname.includes('/block2script-v2/')?'source/recovery.js':'native-scratch/recovery.js',appURL).href;
+const moduleURL=new URL(new URL(appURL).pathname.includes('/block2script-v3/')?'source/recovery.js':'native-scratch/recovery.js',appURL).href;
 // Recovery asserts project persistence, not ML inference. Keep optional public
 // model downloads pending so network failures or CPU inference cannot affect it.
 async function deferModels(context){await context.route(/^https:\/\/(storage\.googleapis\.com|www\.gstatic\.com|tfhub\.dev)\//,()=>{});}
@@ -30,7 +30,7 @@ async function ready(){await page.goto(appURL);await page.waitForFunction(()=>do
 
 try{
  await ready();
- await page.evaluate(()=>new Promise((resolve,reject)=>{const req=indexedDB.deleteDatabase('block2script-v2-recovery');req.onsuccess=()=>resolve();req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('blocked'));}));
+ await page.evaluate(()=>new Promise((resolve,reject)=>{const req=indexedDB.deleteDatabase('block2script-v3-recovery');req.onsuccess=()=>resolve();req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('blocked'));}));
  await loadNative(page,'tests/fixtures/stretch-three.sb3');
  await page.locator('#demo').click();await page.locator('#apply').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('反映しました'));
  const original=await page.evaluate(()=>JSON.parse(document.querySelector('#scratch-frame').contentWindow.scratchNative.vm.toJSON()));
@@ -40,7 +40,7 @@ try{
  let saved;const deadline=Date.now()+30000;
  while(!saved&&Date.now()<deadline){
   saved=await page.evaluate(async draft=>{
-   const db=await new Promise((resolve,reject)=>{const request=indexedDB.open('block2script-v2-recovery',1);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+   const db=await new Promise((resolve,reject)=>{const request=indexedDB.open('block2script-v3-recovery',1);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
    try{return await new Promise((resolve,reject)=>{const request=db.transaction('snapshots','readonly').objectStore('snapshots').getAll();request.onsuccess=()=>resolve(request.result.filter(snapshot=>snapshot.entries.some(entry=>entry.source===draft)).sort((a,b)=>b.id-a.id)[0]||null);request.onerror=()=>reject(request.error);});}finally{db.close();}
   },draft);
   if(!saved)await page.waitForTimeout(250);

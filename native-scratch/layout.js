@@ -1,3 +1,6 @@
+import {loadStandard,simulator} from './pair.js';
+import {classroom} from './radio.js';
+import {installUSB} from './usb.js';
 import {attachMore} from './more.js';
 
 export function setupLayouts(native) {
@@ -16,12 +19,15 @@ export function setupLayouts(native) {
       <select id="sprite" aria-label="編集対象"></select>
       <button id="palette" hidden>ブロック選択</button>
       <button id="compact" hidden>基板</button>
-      <button id="link" hidden></button>
+      <button id="link" hidden></button><button id="usb" title="micro:bit V2 を USB で接続">USB 接続</button>
       <dialog id="layouts"><h2>学習画面を選択</h2><div></div>
       <form method="dialog"><button>閉じる</button></form></dialog>
       <dialog id="connection"><h2>micro:bit の接続先</h2>
       <p>切り替えると実行を停止します。実機同期後、A・Bボタンのイベントは旗を押さずに出力できます。その他は緑の旗で開始してください。</p>
-      <button id="simulate">仮想のみ</button> <button id="connect">実機に接続</button>
+      <p id="usb-message" role="status">通信できる USB ケーブルで micro:bit V2 をつなぎます。</p>
+      <p><a href="${import.meta.env.BASE_URL}firmware/B2SV3.hex" download>先生用・共通 HEX 1.0.0 をダウンロード</a></p>
+      <button id="simulate">仮想のみ</button> <button id="connect">USB 接続</button>
+      <button id="choose-usb">機器を選び直す</button>
       <button id="disconnect">切断</button><form method="dialog"><button>閉じる</button></form></dialog>`;
     const dock = document.createElement('section');
     dock.id = 'board';
@@ -69,7 +75,31 @@ export function setupLayouts(native) {
           <input id="magnetic" type="range" min="0" max="500" data-unit=" µT"></label>
       </details>
       <small id="notice"></small>`;
-    let board;
+    let board,connect,refreshPair,radioVisible=false;
+    const trace=document.createElement('output');
+    trace.id='traffic';
+    trace.hidden=true;
+    dock.querySelector('#signal').after(trace);
+    const log=(message,ok)=>{
+        trace.hidden=false;
+        trace.value=message;
+        trace.dataset.ok=String(!!ok);
+        trace.classList.remove('received');
+        requestAnimationFrame(()=>trace.classList.add('received'));
+    };
+    const report=(message,failed)=>{
+        $('#usb-message').textContent=message;
+        log(message,!failed);
+        if(failed && !$('#connection').open) $('#connection').showModal();
+    };
+    const showDock=show=>{
+        radioVisible=show;
+        dock.hidden=view<5 && !show && !document.body.classList.contains('compact');
+        document.body.classList.toggle('radio-view',show);
+        doc.body.classList.toggle('radio-board',show);
+        doc.body.classList.toggle('combined',view===1);
+        requestAnimationFrame(()=>frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('resize')));
+    };
     const pins = [0,1,2,8];
     const signalPins = [22,111,200];
     const colors = ['#d1a0ff','#ffca60','#5ae4b3','#ff9980'];
@@ -225,20 +255,23 @@ export function setupLayouts(native) {
         $('#resize').hidden = id !== 1;
         $('#toggle').hidden = id > 2;
         $('#toggle').textContent = code ? 'パネルを隠す' : 'パネルを表示';
-        dock.hidden = id < 5;
+        dock.hidden = id < 5 && !radioVisible;
         $('#compact').hidden = id !== 3 || !board;
         document.body.classList.remove('compact');
         $('#palette').hidden = ![3,7].includes(id);
         doc.body.classList.toggle('compare',id === 3);
+        doc.body.classList.toggle('combined',id===1);
         style.textContent = `
             html,body,body > div[class*="index_app_"] {min-width:0!important}
+            .combined.radio-board [class*="gui_stage-and-target-wrapper_"] {display:none!important}
+            .combined.radio-board [class*="gui_editor-wrapper_"] {flex:1 1 0!important;min-width:0}
             .compare .blocklyFlyout,.compare .blocklyToolboxDiv,
             .compare .blocklyFlyoutScrollbar {visibility:hidden}
             ${id === 7 ? '[class*="gui_editor-wrapper_"]{flex:1 1 0!important;min-width:0}' : ''}
         ` + ([3,5].includes(id) ? '[class*="gui_stage-and-target-wrapper_"]{display:none!important}' :
             [4,8].includes(id) ? '[class*="gui_editor-wrapper_"]{display:none!important}' : '');
         requestAnimationFrame(()=>frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('resize')));
-        try { localStorage.setItem('b2s.v2.view',id); } catch {}
+        try { localStorage.setItem('b2s.v3.view',id); } catch {}
     }
     names.forEach((name,index)=>{
         const button = document.createElement('button');
@@ -263,15 +296,20 @@ export function setupLayouts(native) {
     $('#link').onclick = $('#signal').onclick = ()=>$('#connection').showModal();
     $('#simulate').onclick = ()=>{
         board.simulate();
+        trace.hidden=true;
         $('#connection').close();
         if (dock.hidden) layout(view === 4 ? 6 : 5);
     };
-    $('#disconnect').onclick = ()=>{board.disconnect();$('#connection').close();};
-    $('#connect').onclick = ()=>{
-        $('#connection').close();
-        layout(2);
-        native.getController().handleConnectionModalStart('microbitMore');
-    };
+    $('#disconnect').onclick = ()=>{board.simulate();trace.hidden=true;$('#connection').close();};
+    function startUSB(force) {
+        if(!board || board.mode==='connecting') return;
+        if($('#connection').open) $('#connection').close();
+        report('接続する micro:bit を選んでください。',false);
+        connect(force);
+    }
+    $('#usb').onclick=()=>board?.mode==='sync' ? $('#connection').showModal() : startUSB(false);
+    $('#connect').onclick=()=>startUSB(false);
+    $('#choose-usb').onclick=()=>startUSB(true);
     const sizes = [...dock.querySelectorAll('#sizes button')];
     sizes.forEach((button,index)=>button.onclick = ()=>{
         dock.style.width = ['180px','300px','420px'][index];
@@ -372,7 +410,7 @@ export function setupLayouts(native) {
     const dots = [...dock.querySelectorAll('i')];
     const labels = {idle:'○ 未接続',virtual:'🔵 仮想のみ',connecting:'🟡 同期確認中',sync:'🟢 実機同期中',lost:'🔴 接続切れ'};
     let saved = 1;
-    try { saved = Number(localStorage.getItem('b2s.v2.view')) || 1; } catch {}
+    try { saved = Number(localStorage.getItem('b2s.v3.view')) || 1; } catch {}
     layout([1,2,3,4].includes(saved) ? saved : 1);
     let targets;
     function refreshBoard() {
@@ -388,16 +426,28 @@ export function setupLayouts(native) {
         }
         if (!device) return;
         if (!board) {
+            connect=installUSB(device,vm,report);
             board = attachMore(vm,device,values=>dots.forEach((dot,i)=>dot.style.opacity=(values[i]||0)/255));
+            board.simulate();
+            refreshPair=simulator(classroom(vm,device,board,log),dock,pcb,log,showDock);
             $('#link').hidden = false;
             $('#compact').hidden = view !== 3;
             for (const item of document.querySelectorAll('#layouts button')) item.hidden = false;
             if ([5,6,7,8].includes(saved) && view === 1) layout(saved);
         }
         board.poll();
+        refreshPair();
+        $('#usb').disabled=board.mode==='connecting';
+        if(board.mode==='sync') {
+            const value=vm.runtime.b2s.scaleConnected()?'重量 '+vm.runtime.b2s.weight()+' g':'重量センサ 未接続';
+            if($('#notice').textContent!==value) $('#notice').textContent=value;
+        }
+        const action=board.mode==='sync'?'USB 設定':'USB 接続';
+        if($('#usb').textContent!==action) $('#usb').textContent=action;
         const virtual = board.mode === 'virtual';
         renderPorts(virtual);
         const label = labels[board.mode];
+        if(board.mode==='sync' && $('#signal').textContent!==label) report('USB 接続完了。緑の旗で実行できます。',false);
         if ($('#signal').textContent !== label) {
             $('#signal').textContent = $('#link').textContent = label;
             $('#notice').textContent = board.mode === 'sync' ? '実機入力・LEDは送信指示を表示' :
@@ -433,5 +483,6 @@ export function setupLayouts(native) {
     }
     const timer = setInterval(refreshBoard,100);
     vm.runtime.on('EXTENSION_ADDED',refreshBoard);
+    loadStandard(vm);
     refreshBoard();
 }

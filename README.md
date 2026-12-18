@@ -1,8 +1,21 @@
-# Block2Script V2
+# Block2Script V3
 
-[現行版](https://playa2021git.github.io/block2script/) から分岐した開発版です。画面左上から標準、Scratch、比較、Scriptを選べます。Microbit Moreを追加すると基板付きの2画面も選べます。仮想基板ではA・Bボタン、LED、明るさ、温度を試せます。実機同期は検証中です。
+[B2SV3 を開く](https://playa2021git.github.io/block2script-v3/)　[共通 HEX](firmware/B2SV3.hex)　[無線作品](examples/radio.sb3)　[重量作品](examples/scale.sb3)　[開発状況](V3_STATUS.md)
 
-自動保存と画面設定はV2専用です。旧版からは作品を.sb3で保存し、V2で開いてください。[操作と制約](docs/LEARNING_LAYOUTS.md)
+[Block2Script V2](https://github.com/playa2021git/block2script-v2/tree/ca327db) を継承した中学校技術科向けの実機試験版です。安全が確認できるまで、モータ・ポンプなどの負荷は取り外して試してください。
+
+## まずは仮想基板で
+
+「ファイル」から無線作品を読み込み、緑の旗を押します。仮想基板1の A ボタンを押すと、2 にハートが出ます。2 の A で 1 に返信できます。番号が違う場合は届きません。無線ブロックを置いたときや、有効な Script の下書きでも2台が開きます。下書きは反映するまで実行しません。各基板は独立した VM で同じ作品を実行します。
+
+重量作品は画面⑧で「重量センサ」を選択し、荷重を動かします。A で風袋引きします。未接続のときに重さを尋ねると 0 を返すため、接続判定も使ってください。
+
+## USB と実機
+
+[授業前のテスト手順](docs/V3_HARDWARE.md) と [ファームウェアの再ビルド](firmware/README.md) を参照してください。2台の micro:bit V2 に同じ HEX を書き込み、各 PC の Chrome から USB 接続します。緑の旗で実行し、役割やグループは作品で指定します。近距離無線に個人情報を流さないでください。
+
+
+自動保存と画面設定はV3専用です。旧版からは作品を.sb3で保存し、V3で開いてください。[操作と制約](docs/LEARNING_LAYOUTS.md)
 
 独自の変更はAGPL-3.0-onlyで提供します。[第三者の表記](THIRD_PARTY_NOTICES.md)も参照してください。MicrosoftおよびMicro:bit Educational Foundationの公認製品ではありません。
 
@@ -10,7 +23,7 @@
 
 Stretch3を基盤とした Blocks ⇄ Script 学習環境です。ブロックとBlock2Script Scriptは同じVMを編集します。一般JavaScript実行環境ではありません。
 
-Chromebook検証用：[GitHub Pages](https://playa2021git.github.io/block2script-v2/) ／ [ソース](https://github.com/playa2021git/block2script-v2)
+Chromebook検証用：[GitHub Pages](https://playa2021git.github.io/block2script-v3/) ／ [ソース](https://github.com/playa2021git/block2script-v3)
 
 Scratch FoundationおよびMITの公式製品・公認製品ではありません。Scratch、Stretch3などの名称・商標は各権利者に帰属します。上流著作権表示を維持し、初期スプライトは独自のBlock2Botです。
 
@@ -33,11 +46,11 @@ Script欄は2,000行の貼り付け・検証を自動テストしています。
 
 **Camera Selector is temporarily excluded from the public build.** 固定上流ソースのライセンス宣言を確認できないため、公開ソース・ビルド・一覧から除外します。
 
-2026-10-05の利用者によるChromebook実機検証では、翻訳・カメラ・ML2Scratch学習と処理・TMモデルロード・PoseNet人数/鼻位置が成功。micro:bit More・マイク・音声認識・合成音声も実機成功の報告があります。代表ブロックの往復・保存再読込や実機結果は、全命令・全端末での動作保証ではありません。
+V2 における2026-10-05の利用者によるChromebook実機検証では、翻訳・カメラ・ML2Scratch学習と処理・TMモデルロード・PoseNet人数/鼻位置が成功。micro:bit More・マイク・音声認識・合成音声も実機成功の報告があります。代表ブロックの往復・保存再読込や実機結果は、全命令・全端末での動作保証ではありません。
 
 ## ブラウザー権限と通信
 
-空の作品の起動だけでは機器権限を要求しません。カメラ拡張の追加・その拡張を含む作品の読込・ビデオ入ブロックでカメラを要求する場合があります。マイク認識は開始ブロック、Bluetoothは拡張本来の接続操作で要求します。Bluetoothは対応ブラウザーとファームウェアが必要です。授業前診断はAPI等の基本確認で、実機やサービス到達性の保証ではありません。学校管理ポリシーで禁止された機能は利用できません。
+空の作品の起動だけでは機器権限を要求しません。カメラ拡張の追加・その拡張を含む作品の読込・ビデオ入ブロックでカメラを要求する場合があります。マイク認識は開始ブロック、V3 の micro:bit は USB 接続時に Web Serial の許可を求めます。授業前診断はAPI等の基本確認で、実機やサービス到達性の保証ではありません。学校管理ポリシーで禁止された機能は利用できません。
 
 [通信依存](docs/NETWORK_DEPENDENCIES.md)と[Chromebook検証表](docs/CHROMEBOOK_TEST.md)を確認してください。
 
@@ -46,18 +59,18 @@ Script欄は2,000行の貼り付け・検証を自動テストしています。
 Node.js 22（22.12以降）、npm、tar。固定版はルート/build-supportのlockfileとscripts/upstream-lock.jsonで管理。GUIは既存lockfileと同じ旧peer依存解決（--legacy-peer-deps）を使用し、依存の全面更新は行いません。
 
 ~~~sh
-npm ci
+npm ci --legacy-peer-deps
 npm run setup:upstream
 npm run setup:gui
 npm test
 npm run build:pages
 ~~~
 
-pages-distは/block2script-v2/配下用。Camera Selectorは取得しません。既存ローカル版はnpm run build:stretch3、npm run build、start.cmdで起動します。
+pages-distは/block2script-v3/配下用。Camera Selectorは取得しません。既存ローカル版はnpm run build:stretch3、npm run build、start.cmdで起動します。
 
 ## 制限・報告・ライセンス
 
-全opcode/mutation/引数型、独自ブロック、高負荷ループ、40台同時利用、学校フィルタ等は未検証です。[GitHub Issues](https://github.com/playa2021git/block2script-v2/issues)には再現手順、ブラウザー、版を記載し、資格情報や生徒個人情報を投稿しないでください。
+全opcode/mutation/引数型、独自ブロック、高負荷ループ、40台同時利用、学校フィルタ等は未検証です。[GitHub Issues](https://github.com/playa2021git/block2script-v3/issues)には再現手順、ブラウザー、版を記載し、資格情報や生徒個人情報を投稿しないでください。
 
 既存[LICENSE](LICENSE)（AGPL-3.0）を維持。第三者には各自の条件が適用されます。[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)に出典・固定版・著作権・条件を記載。サイトの使い方から対応ソースとライセンスへアクセスできます。
 

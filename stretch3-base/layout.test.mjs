@@ -6,14 +6,14 @@ try {
     const errors = [];
     page.on('pageerror',error=>errors.push(error.message));
     page.setDefaultTimeout(10000);
-    await page.goto(process.env.BLOCK2SCRIPT_TEST_URL || 'http://127.0.0.1:5175/block2script-v2/');
+    await page.goto(process.env.BLOCK2SCRIPT_TEST_URL || 'http://127.0.0.1:5175/block2script-v3/');
     await page.waitForSelector('#choose');
     const pick = async id=>{
         await page.click('#choose');
         await page.locator('#layouts div button').nth(id-1).click();
         await page.waitForSelector('body[data-view="'+id+'"]');
     };
-    assert.equal(await page.locator("#layouts div button:not([hidden])").count(),4);
+    assert.equal(await page.locator("#layouts div button:not([hidden])").count(),8);
     await pick(3);
     await page.evaluate(async ()=>{
         const native = document.querySelector('iframe').contentWindow.scratchNative;
@@ -22,6 +22,7 @@ try {
     });
     await page.waitForSelector('#link');
     await pick(5);
+    await page.click('#link');
     await page.click('#simulate');
     await page.waitForFunction(()=>document.querySelector('#signal').textContent.includes('仮想'));
     for (const angle of [0,90,180]) {

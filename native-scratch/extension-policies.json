@@ -54,11 +54,31 @@
     "id": "microbitMore",
     "name": "micro:bit More",
     "permissions": [
-      "bluetooth"
+      "serial"
     ],
-    "network": "接続はBluetooth。対応ファームウェアは別途準備。",
+    "network": "V3 専用 HEX と USB データケーブルで接続。",
     "externalSave": "実機状態・ファームウェアは.sb3には保存されません。",
-    "compatibility": "Bluetooth対応ブラウザーと実機・ファームウェアが必要。"
+    "compatibility": "仮想基板または Web Serial 対応ブラウザーで使用。"
+  },
+  {
+    "id": "b2sradio",
+    "name": "無線",
+    "permissions": [
+      "serial"
+    ],
+    "network": "同一グループ内の近距離無線。暗号化なし。",
+    "externalSave": "命令を保存。受信内容は保存しません。",
+    "compatibility": "V3 専用。グループ 0～255、出力 0～7。数値、文字列（UTF-8 19バイト以内）、名前付き数値（名前8バイト以内）。受信イベントの下で受信値と電波強度を読みます。"
+  },
+  {
+    "id": "b2sscale",
+    "name": "重量センサ",
+    "permissions": [
+      "serial"
+    ],
+    "network": "Grove Shield の I²C に接続した Mini Scales。",
+    "externalSave": "命令を保存。重量は保存しません。",
+    "compatibility": "V3 専用。g 単位の整数。未接続時は 0 を返すため、接続判定を先に使います。"
   },
   {
     "id": "pen",

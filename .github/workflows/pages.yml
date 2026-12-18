@@ -1,4 +1,4 @@
-name: Public Chromebook test build
+name: Block2Script V3 classroom build
 on:
   push:
     branches: [main]
@@ -19,7 +19,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci
+      - run: npm ci --legacy-peer-deps
       - run: npm run setup:upstream
       - run: npm run setup:gui
       - run: npm test
@@ -29,9 +29,11 @@ jobs:
       - run: ./stretch3-base/qa/node_modules/.bin/playwright install --with-deps chromium
       - name: Pages subpath smoke test
         env:
-          BLOCK2SCRIPT_TEST_URL: http://127.0.0.1:5175/block2script-v2/
+          BLOCK2SCRIPT_TEST_URL: http://127.0.0.1:5175/block2script-v3/
         run: |
           node scripts/serve-pages.mjs &
+          node stretch3-base/classroom.test.mjs
+          node stretch3-base/usb.test.mjs
           node stretch3-base/brand.test.mjs
           node stretch3-base/student-editing.test.mjs
           node stretch3-base/pages-smoke.test.mjs
@@ -43,6 +45,11 @@ jobs:
           node stretch3-base/standard-extensions.test.mjs
           node stretch3-base/auto-variables.test.mjs
           node stretch3-base/auto-variable-safety.test.mjs
+      - name: Record release and download checksums
+        working-directory: pages-dist
+        run: |
+          echo "$GITHUB_SHA" > revision.txt
+          sha256sum index.html assets/index-*.js firmware/B2SV3.hex examples/*.sb3 > SHA256SUMS
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -57,3 +64,24 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Check live V3 site, app, firmware and examples
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -eu
+          for attempt in {1..18}; do
+            if curl -fsSL "${SITE%/}/revision.txt?ref=$GITHUB_SHA" | grep -Fxq "$GITHUB_SHA"; then
+              curl -fsSL "${SITE%/}/SHA256SUMS?ref=$GITHUB_SHA" -o sums
+              while read -r sha path; do
+                curl -fsSL "${SITE%/}/$path?ref=$GITHUB_SHA" -o file
+                echo "$sha  file" | sha256sum --check
+                echo "Verified $path"
+              done < sums
+              grep -q 'firmware/B2SV3.hex' sums
+              grep -q 'examples/radio.sb3' sums
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1

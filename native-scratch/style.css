@@ -88,17 +88,17 @@ body.compact #sizes {display:none}
     content:'';display:block;margin:1cqw auto .35cqw;width:80%;aspect-ratio:1;border-radius:50%;
     background:#19273b;box-shadow:inset 0 .7cqw .7cqw #06090e;
 }
-#leds {
+:is(#leds,#peer-leds) {
     position:absolute;left:30%;top:26%;width:40%;height:50%;display:grid;
     grid-template:repeat(5,1fr)/repeat(5,1fr);place-items:center;
     background:repeating-linear-gradient(90deg,transparent 0 1.8%,#ffffff09 2% 2.35%,transparent 2.6% 4%);
 }
-#leds span {
+:is(#leds,#peer-leds) span {
     width:24%;height:53%;border-radius:.3cqw;
     background:linear-gradient(#9a9aa2 15%,#f1dcb0 20% 76%,#9c9ea6 80%);
     box-shadow:0 0 0 .5cqw #0a0b11;
 }
-#leds i {
+:is(#leds,#peer-leds) i {
     display:block;width:140%;height:110%;margin-left:-20%;opacity:0;border-radius:.7cqw;
     background:#ff816f;box-shadow:0 0 1cqw .6cqw red,0 0 3cqw 1cqw #ff173dbb;
 }
@@ -209,3 +209,31 @@ body[data-view="8"] #panel {flex:1;min-width:0;max-width:none}
 #preview label:has(#reset-apply) {display:flex;align-items:center;gap:5px;font-weight:bold;cursor:pointer}
 #reset-apply {accent-color:#7350bf}
 #preview label:has(#reset-apply) + div {margin:3px 0 8px;overflow-wrap:anywhere}
+
+/* V3 classroom controls */
+#simulation-vm {position:fixed;left:-2000px;top:0;width:1024px;height:640px;pointer-events:none;border:0}
+#usb {background:#126552;border-color:#359983;font-weight:700}
+#connection {max-width:min(500px,95vw);white-space:normal;line-height:1.65}
+#connection a {color:#8bdaff}
+#connection button {margin:2px}
+#traffic,#radio-state {display:block;background:#203b45;color:#96f4d9;border-radius:6px;padding:6px;margin:6px 0;font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}
+#board [hidden] {display:none!important}
+#board [data-ok=false] {background:#493128;color:#ffcc96}
+#board input[type=checkbox] {width:auto}
+#peer .pcb {--blue:#d90078}
+#board.dual .pcb {margin:8px auto;max-width:240px}
+#board.dual #sizes {margin:5px}
+#board.dual #signal {display:none}
+#peer #peer-group {width:70px} #peer details label {margin:8px} #traffic {font-weight:600}
+#peer {padding-bottom:8px;border-bottom:1px solid #475673}
+#peer details {font-size:13px}
+#peer summary {cursor:pointer}
+.radio-label {display:flex;justify-content:center;gap:12px;color:#ffb8dd}
+#traffic.received {animation:pulse .36s ease-out}
+@keyframes pulse {from{box-shadow:0 0 0 2px #6bffe1}to{box-shadow:0 0 0 0 transparent}}
+.radio-view #board {flex-shrink:0;max-width:26vw;order:2}
+.radio-view #scratch-frame {min-width:0}
+.radio-view #panel {min-width:0}
+.radio-view:is([data-view="1"],[data-view="3"]) #panel {width:31vw!important}
+@media (max-width:1420px){header{gap:5px;padding:0 6px}header .actions{gap:3px}header button,#views button{padding:5px;font-size:12px}#independent{display:none}}
+@media (max-width:1120px){header .actions{overflow-x:auto;white-space:nowrap}#views{flex-shrink:0}header{overflow:hidden}}

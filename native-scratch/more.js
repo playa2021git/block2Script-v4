@@ -158,6 +158,7 @@ export function attachMore(vm, device, paint) {
             device.gestureEvents = {};
         }
         board.mode = mode;
+        vm.runtime.b2s?.reset();
         board.setShield(false);
         board.ports.forEach((_,pin)=>board.selectPart(pin,'auto'));
         if (mode === 'virtual') {
@@ -187,12 +188,19 @@ export function attachMore(vm, device, paint) {
             board.temperature = device.readTemperature();
         }
     };
+    vm.runtime.on('PROJECT_STOP_ALL', () => {
+        // Drop any asynchronous command batch authorized before stop.
+        generation++;
+        armed = false;
+        toneActive = false;
+        pending.clear();
+    });
     vm.runtime.on('PROJECT_START', () => { armed = fresh(); });
     vm.runtime.on('PROJECT_LOADED', () => { armed = false; generation++; clearButtonEvents(); });
     const disconnected = device.onDisconnect?.bind(device);
     device.onDisconnect = () => {
         disconnected?.();
-        if (board.mode === 'sync') change('lost');
+        if (board.mode === 'sync' || board.mode === 'connecting') change('lost');
     };
     device.scan = () => {
         change('connecting');

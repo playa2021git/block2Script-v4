@@ -21,7 +21,7 @@ Fixed tfabworks/xcx-cameraselector commit 8ada859f8d6b2e978a3c1bd5cebc5f1af8ce20
 
 ## Corresponding source / 対応ソース
 
-Application source, modifications, build scripts and locked npm dependencies: https://github.com/playa2021git/block2script-v2 . Public site source/index.html supplies the fixed upstream archives without Camera Selector; scripts/upstream-lock.json supplies SHA-256 verification. Reproduce with README commands. npm sources are obtainable by the exact lockfile version, integrity and resolved URL. Site licenses/npm contains package license notices discovered from compiled dependencies.
+Application source, modifications, build scripts and locked npm dependencies: https://github.com/playa2021git/block2script-v3 . Public site source/index.html supplies the fixed upstream archives without Camera Selector; scripts/upstream-lock.json supplies SHA-256 verification. Reproduce with README commands. npm sources are obtainable by the exact lockfile version, integrity and resolved URL. Site licenses/npm contains package license notices discovered from compiled dependencies.
 
 ## Source checksums
 
@@ -40,3 +40,11 @@ Block2Bot PNGs are project-supplied original character assets. Scratch GUI libra
 scratch-render-fonts 1.0.2 includes Apache-2.0 LICENSE.txt and SIL OFL-1.1 OFL.txt; both preserved. omggif 1.0.9 carries its MIT permission and Dean McNamee copyright notice in omggif.js; the header is reproduced. color-convert 0.5.3 has a MIT LICENSE even though package.json has no license field. See docs/NPM_LICENSE_INVENTORY.json for the compiled package versions and notices.
 
 The inventory additionally traverses declared runtime dependencies, including packages embedded in prebuilt ml5. The total audited closure is 852 installed package entries (a conservative superset of browser-executed code). Legacy process 0.5.2, colors 0.6.2, and commander 2.1.0 MIT texts are preserved from LICENSE, MIT-LICENSE.txt, and Readme.md respectively.
+
+
+## V3 の追加分
+
+- V2 ca327db と初代の派生部分は AGPL-3.0-only。V2 の Stretch3 用固定ソースと表示を継承。Microbit More の既存 opcode と USB フレーム仕様を参照し、Web Serial のみで動作するアダプターを追加。ML2Scratch と PoseNet2Scratch に読み込み失敗の案内を追加。
+- [pxt-mini-scales](https://github.com/playa2021git/pxt-mini-scales) のレジスタ仕様と手順を参照。MIT、Copyright (c) 2026 TechLoveworkcatlove。[ライセンス](firmware/MiniScales-LICENSE.txt)。
+- [MakeCode micro:bit](https://github.com/microsoft/pxt-microbit)、[PXT](https://github.com/microsoft/pxt)、[共通パッケージ](https://github.com/microsoft/pxt-common-packages) は MIT。[Microsoft の表示](firmware/MakeCode-LICENSE.txt)。共通 HEX は標準 Radio・core を使った MakeCode プログラム。バージョンと依存は firmware/package-lock.json を参照。
+- pxt-mbit-more-v2 と Prompt Builder は参考資料のみで、それらのソースや画像は再配布していません。カメラ選択拡張の公開除外を継続しています。
