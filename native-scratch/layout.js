@@ -20,7 +20,7 @@ export function setupLayouts(native) {
       <dialog id="layouts"><h2>学習画面を選択</h2><div></div>
       <form method="dialog"><button>閉じる</button></form></dialog>
       <dialog id="connection"><h2>micro:bit の接続先</h2>
-      <p>切り替えると実行を停止します。実機同期後は緑の旗で開始してください。</p>
+      <p>切り替えると実行を停止します。実機同期後、A・Bボタンのイベントは旗を押さずに出力できます。その他は緑の旗で開始してください。</p>
       <button id="simulate">仮想のみ</button> <button id="connect">実機に接続</button>
       <button id="disconnect">切断</button><form method="dialog"><button>閉じる</button></form></dialog>`;
     const dock = document.createElement('section');

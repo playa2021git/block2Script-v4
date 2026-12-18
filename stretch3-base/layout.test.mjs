@@ -167,6 +167,13 @@ try {
             }
             blocks.createBlock({id,opcode,parent,next,inputs,fields:{},shadow:false,topLevel:!parent,x:10,y:10});
         }
+        for (const name of ['A','B']) {
+            const hat = 'physical'+name;
+            block(hat,'microbitMore_whenButtonEvent',null,hat+'PWM',{NAME:name,EVENT:'DOWN'});
+            block(hat+'PWM','microbitMore_setAnalogOut',hat,hat+'Tone',{PIN:'0',LEVEL:name==='B'?'100':'0'});
+            block(hat+'Tone',name==='B'?'microbitMore_playTone':'microbitMore_stopTone',hat+'PWM',null,
+                name==='B'?{FREQ:'440',VOL:'100'}:{});
+        }
         block('logo','microbitMore_whenTouchEvent',null,'logoLed',{NAME:'LOGO',EVENT:'DOWN'});
         block('logoLed','microbitMore_displayText','logo',null,{TEXT:'Hello!',DELAY:'120'});
         block('shake','microbitMore_whenGesture',null,'shakeLed',{GESTURE:'SHAKE'});
@@ -296,6 +303,26 @@ try {
     assert.equal(await call('whenConnectionChanged',{STATE:'connected'}),true);
     assert.equal(await call('getLightLevel',{}),100);
     assert.equal(await call('getTemperature',{}),24);
+    await call('setServo',{PIN:'0',ANGLE:90});
+    assert.deepEqual(await page.evaluate(()=>packets),[]);
+    // A paired board can run button scripts without first pressing the flag.
+    await page.evaluate(()=>{
+        window.notifyButton = id=>{
+            const bytes = new Uint8Array(20);
+            bytes.set([1,id,0,1,42]);
+            bytes[19] = 0x12;
+            runtime.peripheralExtensions.microbitMore.onNotify(btoa(String.fromCharCode(...bytes)));
+        };
+        notifyButton(2);
+    });
+    await page.waitForFunction(()=>packets.some(p=>p[0]===97));
+    await page.evaluate(()=>notifyButton(1));
+    // The existing A hat also writes two LED matrix packets. Wait for both stacks.
+    await page.waitForFunction(()=>[96,66,67].every(id=>packets.some(p=>p[0]===id)));
+    await page.waitForFunction(()=>!runtime.peripheralExtensions.microbitMore.bleBusy);
+    assert.deepEqual(await page.evaluate(()=>packets.filter(p=>[34,97,96].includes(p[0]))),
+        [[34,0,0,4],[97,225,8,0,0,255],[34,0,0,0],[96]]);
+    await page.evaluate(()=>{packets.length = 0;});
     await call('setServo',{PIN:'0',ANGLE:90});
     assert.deepEqual(await page.evaluate(()=>packets),[]);
     await page.evaluate(()=>runtime.emit('PROJECT_START'));

@@ -105,6 +105,14 @@ export function attachMore(vm, device, paint) {
     };
     let generation = 0;
     let armed = false;
+    let toneActive = false;
+    // Microbit More audio command IDs (CMD_AUDIO << 5 plus the operation).
+    const STOP_TONE = 96, PLAY_TONE = 97;
+    function clearButtonEvents() {
+        for (const events of Object.values(device.buttonEvents || {})) {
+            for (const key of Object.keys(events)) delete events[key];
+        }
+    }
     let transport;
     let lastState = 0;
     let sequence = 0;
@@ -143,11 +151,10 @@ export function attachMore(vm, device, paint) {
         stopScroll();
         generation++;
         armed = false;
+        toneActive = false;
+        clearButtonEvents();
         if (virtual() || mode === 'virtual') {
             // Scratch polls timestamps even after a transport change.
-            for (const events of Object.values(device.buttonEvents || {})) {
-                for (const key of Object.keys(events)) delete events[key];
-            }
             device.gestureEvents = {};
         }
         board.mode = mode;
@@ -181,7 +188,7 @@ export function attachMore(vm, device, paint) {
         }
     };
     vm.runtime.on('PROJECT_START', () => { armed = fresh(); });
-    vm.runtime.on('PROJECT_LOADED', () => { armed = false; generation++; });
+    vm.runtime.on('PROJECT_LOADED', () => { armed = false; generation++; clearButtonEvents(); });
     const disconnected = device.onDisconnect?.bind(device);
     device.onDisconnect = () => {
         disconnected?.();
@@ -202,15 +209,31 @@ export function attachMore(vm, device, paint) {
         }
         return result;
     };
-    const allowed = () => armed && fresh();
+    // Scratch evaluates button hats independently of PROJECT_START. Grant only
+    // that thread access, never a clicked stack or an unrelated running script.
+    function allowed(util) {
+        if (!fresh()) return false;
+        if (armed) return true;
+        const thread = util?.thread;
+        return thread && !thread.stackClick &&
+            thread.target.blocks.getBlock(thread.topBlock)?.opcode === 'microbitMore_whenButtonEvent';
+    }
     device.sendCommandSet = (batch, util) => {
         if (!batches.has(batch)) batches.set(batch,generation);
-        if (!allowed() || batches.get(batch) !== generation) return Promise.resolve();
+        if (batches.get(batch) !== generation) return Promise.resolve();
+        // Upstream stops audio on PROJECT_STOP_ALL without a Scratch thread.
+        const stopping = toneActive && batch.length === 1 && batch[0].id === STOP_TONE;
+        if (!allowed(util) && !(stopping && fresh())) return Promise.resolve();
         for (const command of batch) commands.set(command,generation);
         return original.sendCommandSet(batch,util);
     };
-    device.sendCommand = command => allowed() && commands.get(command) === generation
-        ? original.sendCommand(command) : Promise.resolve();
+    device.sendCommand = command => {
+        // Only batches approved above can reach the asynchronous write.
+        if (!fresh() || commands.get(command) !== generation) return Promise.resolve();
+        if (command.id === PLAY_TONE) toneActive = true;
+        if (command.id === STOP_TONE) toneActive = false;
+        return original.sendCommand(command);
+    };
     function intercept(method, simulate) {
         const real = device[method].bind(device);
         device[method] = (...args) => virtual() ? simulate(...args) : real(...args);
@@ -325,7 +348,7 @@ export function attachMore(vm, device, paint) {
     vm.runtime.on('PROJECT_LOADED',stopScroll);
     vm.runtime.on('RUNTIME_DISPOSED',stopScroll);
     device.displayText = (text,delay,util)=>{
-        if (!virtual() && !allowed()) return Promise.resolve();
+        if (!virtual() && !allowed(util)) return Promise.resolve();
         const result = virtual() ? Promise.resolve() : original.displayText(text,delay,util);
         if (!result) return result; // Busy transport: Scratch retries this command.
         stopScroll();
@@ -352,7 +375,7 @@ export function attachMore(vm, device, paint) {
             paint(matrix.flat());
             return new Promise(resolve => setTimeout(resolve, 30));
         }
-        if (!allowed()) return Promise.resolve();
+        if (!allowed(util)) return Promise.resolve();
         const result = original.displayPixels(matrix,util);
         if (result) {stopScroll();paint(matrix.flat());}
         return result;
