@@ -71,10 +71,15 @@ async function checkStackClicks() {
     await page.waitForFunction(()=>hw.letter==='HELLO');
     assert.equal(await page.evaluate(()=>starts),0);
     assert.equal(await page.locator('#output-count').textContent(),'出力命令の送信 7 件 ／ 基板応答 7 件');
+    // The mock scroller records text without lighting pixels. Show a steady
+    // heart again so a missing stop cannot pass with an already blank matrix.
+    await click('event_whenflagclicked');
+    await page.waitForFunction(()=>hw.pixel.filter(Boolean).length===16 && hw.levels[100]===512);
     await page.click('#halt');
-    await page.waitForFunction(()=>hw.pixel.every(n=>n===0) && !device.bleBusy);
+    await page.waitForFunction(()=>hw.pixel.every(n=>n===0) && hw.levels[100]===0 && !device.bleBusy);
     await click('B');
     await page.waitForFunction(()=>hw.levels[100]===1);
+    assert.ok(await page.evaluate(()=>hw.pixel.every(n=>n===0) && unit.board.mode==='sync'));
     assert.equal(await page.evaluate(()=>starts),0);
     await frame.locator('img[class*="green-flag_green-flag"]').click();
     await page.waitForFunction(()=>starts===1 && hw.pixel.filter(Boolean).length===16 && hw.levels[100]===512);
