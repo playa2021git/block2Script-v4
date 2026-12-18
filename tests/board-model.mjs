@@ -18,21 +18,42 @@ export function boardModel(source) {
         writeBuffer(b){
             if(!controller || paused) return;
             const buf=b.slice();
-            if(hw.old && buf[3]===0){buf[15]=1;buf[buf.length-1]--;}
+            if(hw.old && buf[3]===0){buf[15]=2;buf[buf.length-1]--;}
             // Split every frame to exercise the actual Web Serial decoder.
             controller.enqueue(buf.slice(0,3));
             controller.enqueue(buf.slice(3));
         }
     };
-    function transmit(type,...args) {
-        hw.sent=[type,...args];
-        hw.transmit?.(type,args);
-    }
+    // The MakeCode packet codec runs inside source. Only model the native
+    // datagram boundary here, including CODAL's header and local RSSI slot.
+    const inbox=[];
+    hw.arrive=bytes=>{
+        const packet=new Bytes(36);
+        packet.write(0,bytes);
+        packet.setNumber('Int32',32,-57);
+        inbox.push(packet);
+    };
+    const utf8=s=>new TextEncoder().encode(s);
+    hw.number=n=>{
+        const b=new Bytes(13);
+        b.setNumber('Int32',9,n);
+        hw.arrive(b);
+    };
+    hw.string=s=>hw.arrive([2,...Array(8).fill(0),utf8(s).length,...utf8(s)]);
+    hw.value=(key,n)=>{
+        const b=new Bytes([5,...Array(16).fill(0),utf8(key).length,...utf8(key)]);
+        b.setNumber('Float64',9,n);
+        hw.arrive(b);
+    };
     const radio={
-        setGroup(n){hw.group=n},setTransmitPower(n){hw.power=n},setTransmitSerialNumber(){},
-        onReceivedNumber(fn){hw.number=fn},onReceivedString(fn){hw.string=fn},onReceivedValue(fn){hw.value=fn},
-        receivedPacket:()=>-57,
-        sendNumber(n){transmit('number',n)},sendString(s){transmit('string',s)},sendValue(k,n){transmit('value',k,n)}
+        setGroup(n){hw.group=n},setTransmitPower(n){hw.power=n},
+        readRawPacket:()=>inbox.shift(),
+        sendRawPacket(buf){
+            const bytes=buf.slice(0,buf.length-4);
+            if(bytes.length+3>32) throw Error('Radio datagram exceeds MAXLEN');
+            hw.sent=Array.from(bytes);
+            hw.transmit?.(hw.sent);
+        }
     };
     const input={runningTime:()=>Math.floor(performance.now()),buttonIsPressed:key=>down[key],lightLevel:()=>51,
         pinIsPressed:key=>!!down[key],temperature:()=>22,logoIsPressed:()=>!!down[121],rotation:()=>0,acceleration:()=>0,
@@ -58,7 +79,7 @@ export function boardModel(source) {
         led:{stopAnimation(){pixel.fill(0)},plot(x,y){pixel[y*5+x]=255},
             plotBrightness(x,y,n){pixel[y*5+x]=n},pointBrightness(x,y){return pixel[y*5+x]}},
         basic:{forever(fn){fibers.push(fn)},clearScreen(){pixel.fill(0)},showString(s,speed){hw.letter=s;hw.speed=speed}},
-        control:{createBufferFromUTF8:s=>new TextEncoder().encode(s),onEvent(p,e,fn){events[p+'-'+e]=fn}}};
+        control:{createBuffer:n=>new Bytes(n),createBufferFromUTF8:s=>new TextEncoder().encode(s),onEvent(p,e,fn){events[p+'-'+e]=fn}}};
     new Function(...Object.keys(api),source)(...Object.values(api));
     setInterval(()=>fibers.forEach(f=>f()),15);
     hw.drop=()=>{paused=true;};

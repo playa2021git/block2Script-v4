@@ -72,7 +72,16 @@ export function simulator(first,dock,pcb,log,visibility) {
     copy.querySelectorAll('button').forEach(b=>b.disabled=false);
     copy.setAttribute('aria-label','基板 2');
     peer.querySelector('details').before(copy);
-    pcb.after(banner);
+    const diagnostics=document.createElement('div');
+    diagnostics.hidden=true;
+    diagnostics.id='radio-diagnostics';
+    diagnostics.innerHTML='<output></output><br><button type="button">無線テスト 42 を送る</button>';
+    const counters=diagnostics.querySelector('output');
+    const probe=diagnostics.querySelector('button');
+    probe.onclick=()=>{
+        if(first.board.mode==='sync' && first.listening) first.send('Number',42);
+    };
+    pcb.after(banner,diagnostics);
     const dots=copy.querySelectorAll('i');
     const title=dock.querySelector('strong');
     let second,frame,opening,revision=0,saved='',busy=false,requested=false,dual=false;
@@ -201,6 +210,7 @@ export function simulator(first,dock,pcb,log,visibility) {
             visibility(used);
             peer.hidden=!dual;
             banner.hidden=!used || (!dual && first.board.mode!=='sync');
+            diagnostics.hidden=!used || first.board.mode!=='sync';
             delete banner.dataset.ok;
             dock.classList.toggle('dual',dual);
             if(dual) {
@@ -215,10 +225,16 @@ export function simulator(first,dock,pcb,log,visibility) {
             }
         }
         if(used && first.board.mode==='sync') {
+            const stats=first.stats;
+            const ready=stats && performance.now()-stats.at<1800;
+            const matched=ready && stats.group===first.group && stats.power===first.power;
+            const info=ready ? '基板 G'+stats.group+'　強さ '+stats.power+'\n送信処理 '+stats.tx+' 件　基板受信 '+stats.rx+' 件\n電波強度 '+(stats.rx?stats.rssi+' dBm':'未受信')+(matched?'':'\n設定の反映待ち') : '基板の無線状態を待っています';
+            if(counters.value!==info) counters.value=info;
+            probe.disabled=!first.listening || !matched;
             const label='実機 1 台　グループ '+first.group;
             if(title.textContent!==label) title.textContent=label;
             const message=first.listening
-                ? '無線待受中　受信 '+first.received+' 件｜相手は別の端末に接続'
+                ? '無線待受中　受信 '+first.received+' 件（作品）'
                 : '両方の端末で緑の旗を押すと無線を受信します。仮想2台は「USB 設定」→「仮想のみ」';
             if(banner.textContent!==message) banner.textContent=message;
             return;

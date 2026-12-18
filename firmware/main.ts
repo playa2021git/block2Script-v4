@@ -1,4 +1,4 @@
-// B2SV3 1.0.2 — MakeCode micro:bit V2. No user programs stored on the board.
+// B2SV3 1.0.3 — MakeCode micro:bit V2. No user programs stored on the board.
 // USB packet layout and Microbit More command IDs are documented in PROTOCOL.md.
 let live = false
 let lastHeartbeat = 0
@@ -129,9 +129,64 @@ function tare() {
     lastScale=0
 }
 
-function receive(kind: number, n: number, text: string) {
-    if (!valid()) return
-    let rssi=radio.receivedPacket(RadioPacketProperty.SignalStrength)
+let radioTx = 0
+let radioRx = 0
+let radioStrength = 0
+let lastRadioStatus = -500
+
+function resetCounters() {
+    radioTx=0
+    radioRx=0
+    radioStrength=0
+    lastRadioStatus=-500
+}
+
+function reportRadio() {
+    let b=frame(33,52,7)
+    b[5]=group
+    b[6]=power
+    b.setNumber(NumberFormat.UInt16LE,7,radioTx)
+    b.setNumber(NumberFormat.UInt16LE,9,radioRx)
+    b[11]=radioStrength
+    send(b)
+    lastRadioStatus=input.runningTime()
+}
+
+// MakeCode uses bytes 0..28. CODAL adds a 3-byte datagram header to
+// a MAXLEN of 32. sendRawPacket removes the final 4 RSSI placeholder bytes.
+function transmit(id: number, b: Buffer, len: number) {
+    let n=id==163 ? 0 : b.getNumber(NumberFormat.Float64LE,6)
+    let type=id==163 ? 2 : (id==164 ? 1 : 0)
+    if (n!=(n|0)) type+=4
+    let packet=radio.RadioPacket.mkPacket(type)
+    packet.time=input.runningTime()
+    packet.serial=0
+    if (id!=163) packet.numberPayload=n
+    if (id==163) packet.stringPayload=b.slice(6,len-1).toString()
+    if (id==164) packet.stringPayload=b.slice(14,len-9).toString()
+    radio.sendRawPacket(packet.data.slice(0,33))
+    radioTx=(radioTx+1)&65535
+    lastRadioStatus=-500
+}
+
+// Drain the CODAL datagram queue independently of event delivery.
+function pollRadio() {
+    for (let i=0;i<4;i++) {
+        let raw=radio.readRawPacket()
+        if (!raw) return
+        if (!valid() || raw.length<33) continue
+        let packet=radio.RadioPacket.getPacket(raw)
+        let type=packet.packetType
+        if (type==0 || type==4) receive(0,packet.numberPayload,"",packet.signal)
+        else if (type==2) receive(1,0,packet.stringPayload,packet.signal)
+        else if (type==1 || type==5) receive(2,packet.numberPayload,packet.stringPayload,packet.signal)
+    }
+}
+
+function receive(kind: number, n: number, text: string, rssi: number) {
+    radioRx=(radioRx+1)&65535
+    radioStrength=rssi
+    lastRadioStatus=-500
     let data=control.createBufferFromUTF8(text)
     if (data.length > (kind==2 ? 8 : 19)) return
     let b=frame(33,49,10+data.length)
@@ -365,14 +420,15 @@ function command(b: Buffer) {
         reportOutput(id,b[10],audioActive ? hz : 0)
     } else if (id==129 || id==130) labeled(b)
     else if (id==160 && len==2) {
+        if (group!=p) resetCounters()
         group=p
         radio.setGroup(group)
     } else if (id==161 && len==2 && p<=7) {
         power=p
         radio.setTransmitPower(power)
-    } else if (id==162 && len==9) radio.sendNumber(b.getNumber(NumberFormat.Float64LE,6))
-    else if (id==163 && len<=20) radio.sendString(b.slice(6,len-1).toString())
-    else if (id==164 && len>=9 && len<=17) radio.sendValue(b.slice(14,len-9).toString(),b.getNumber(NumberFormat.Float64LE,6))
+    } else if ((id==162 && len==9) || (id==163 && len<=20) || (id==164 && len>=9 && len<=17)) {
+        transmit(id,b,len)
+    }
     else if (id==176) tare()
     else if (id>=224 && id<=226) {
         let pin=id-224
@@ -387,6 +443,7 @@ function command(b: Buffer) {
 function beginSession() {
     live=false
     stopOutputs()
+    resetCounters()
     group=1
     power=6
     radio.setGroup(group)
@@ -397,7 +454,7 @@ function beginSession() {
     for(let p of pinList) if(pulseMode[p]) setMode(p,0)
     previousButtons=buttons()
     let hello=frame(1,0,11)
-    hello.write(5,pins.createBufferFromArray([2,2,1,66,50,83,3,1,1,0,2]))
+    hello.write(5,pins.createBufferFromArray([2,2,1,66,50,83,3,1,1,0,3]))
     send(hello)
     lastHeartbeat=input.runningTime()
     live=true
@@ -433,10 +490,6 @@ serial.redirectToUSB()
 serial.setRxBufferSize(192)
 radio.setGroup(group)
 radio.setTransmitPower(power)
-radio.setTransmitSerialNumber(false)
-radio.onReceivedNumber(function (n) { receive(0,n,"") })
-radio.onReceivedString(function (s) { receive(1,0,s) })
-radio.onReceivedValue(function (s,n) { receive(2,n,s) })
 for(let g=1;g<=11;g++) watchGesture(g)
 for(let p=0;p<=16;p++) {
     outputs.push(0)
@@ -468,6 +521,7 @@ basic.forever(function () {
     }
 })
 basic.forever(function () {
+    pollRadio()
     let chunk=serial.readBuffer(0)
     if (chunk.length) {
         if (input.runningTime()-lastByte>300) pending=[]
@@ -476,6 +530,7 @@ basic.forever(function () {
     }
     if (valid()) {
         reportButtons()
+        if (input.runningTime()-lastRadioStatus>=500) reportRadio()
         for(let i=0;i<5 && packets.length;i++) send(packets.shift())
         if (input.runningTime()-lastState>=80) {
             lastState=input.runningTime()

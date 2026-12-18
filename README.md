@@ -1,6 +1,6 @@
 # Block2Script V3
 
-[B2SV3 を開く](https://playa2021git.github.io/block2script-v3/)　[共通 HEX 1.0.2](firmware/B2SV3.hex)　[1台で出力をテスト](examples/outputs.sb3)　[LED と音](examples/io.sb3)　[無線作品](examples/radio.sb3)　[重量作品](examples/scale.sb3)　[開発状況](V3_STATUS.md)
+[B2SV3 を開く](https://playa2021git.github.io/block2script-v3/)　[共通 HEX 1.0.3](firmware/B2SV3.hex)　[1台で出力をテスト](examples/outputs.sb3)　[LED と音](examples/io.sb3)　[無線作品](examples/radio.sb3)　[重量作品](examples/scale.sb3)　[開発状況](V3_STATUS.md)
 
 [Block2Script V2](https://github.com/playa2021git/block2script-v2/tree/ca327db) を継承した中学校技術科向けの実機試験版です。安全が確認できるまで、モータ・ポンプなどの負荷は取り外して試してください。
 
@@ -14,11 +14,11 @@ LED と音の作品は画面⑤で緑の旗を押し、B で P0 のランプが�
 
 ## USB と実機
 
-[授業前のテスト手順](docs/V3_HARDWARE.md) と [ファームウェアの再ビルド](firmware/README.md) を参照してください。micro:bit V2 に HEX 1.0.2 を書き込み、Chrome から USB 接続します。1台で outputs.sb3 を開くと、緑の旗でハートと P0 の 50%、B で 100%、A で 0%、ロゴで 440 Hz、ゆさぶりで HELLO を試せます。「USB 設定」で基板の応答を確認できます。
+[授業前のテスト手順](docs/V3_HARDWARE.md) と [ファームウェアの再ビルド](firmware/README.md) を参照してください。micro:bit V2 に HEX 1.0.3 を書き込み、Chrome から USB 接続します。1台で outputs.sb3 を開くと、緑の旗でハートと P0 の 50%、B で 100%、A で 0%、ロゴで 440 Hz、ゆさぶりで HELLO を試せます。「USB 設定」で基板の応答を確認できます。
 
 実機同期中は、緑の旗を押す前でもブロックの塊をクリックすると、その塊だけが動きます。ステージ上の緑の旗や画面上部の旗アイコンを押すと、「緑の旗が押されたとき」で始まるすべての塊を実行します。
 
-[無線の実機試験](docs/V3_HARDWARE.md)では共通 HEX の基板を各 PC に1台ずつ接続します。仮想2台の表示に戻すには「USB 設定」→「仮想のみ」を選びます。両端末で緑の旗を押したら「無線待受中」とグループ番号を確認してください。赤い停止で受信処理が止まります。緑の旗で実行し、役割やグループは作品で指定します。近距離無線に個人情報を流さないでください。
+[無線の実機試験](docs/V3_HARDWARE.md)では旧版の両方の基板を 1.0.3 に更新し、共通 HEX の基板を各 PC に1台ずつ接続します。仮想2台の表示に戻すには「USB 設定」→「仮想のみ」を選びます。両端末で緑の旗を押したら「無線待受中」とグループ番号を確認してください。赤い停止で受信処理が止まります。緑の旗で実行し、役割やグループは作品で指定します。近距離無線に個人情報を流さないでください。
 
 
 自動保存と画面設定はV3専用です。旧版からは作品を.sb3で保存し、V3で開いてください。[操作と制約](docs/LEARNING_LAYOUTS.md)

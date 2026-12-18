@@ -3,7 +3,8 @@ import {stripTypeScriptTypes} from 'node:module';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {boardModel} from '../tests/board-model.mjs';
-const source=stripTypeScriptTypes(await readFile('firmware/main.ts','utf8'));
+const codec=stripTypeScriptTypes(await readFile('firmware/pxt_modules/radio/radio.ts','utf8'),{mode:'transform'});
+const source=codec+'\n'+stripTypeScriptTypes(await readFile('firmware/main.ts','utf8'));
 const browser=await chromium.launch({executablePath:process.env.BLOCK2SCRIPT_BROWSER});
 const context=await browser.newContext({viewport:{width:1366,height:768}});
 const errors=[];
@@ -19,9 +20,9 @@ async function station() {
         // Only RF propagation is shared. USB, firmware, VM and user inputs are separate.
         const air=new BroadcastChannel('b2s-test-radio');
         air.onmessage=({data})=>{
-            if(hw.group===data.group) hw[data.type](...data.args);
+            if(hw.group===data.group) hw.arrive(data.bytes);
         };
-        hw.transmit=(type,args)=>air.postMessage({type,args,group:hw.group});
+        hw.transmit=bytes=>air.postMessage({bytes,group:hw.group});
         window.vm=document.querySelector('#scratch-frame').contentWindow.scratchNative.vm;
         window.unit=vm.runtime.b2s;
         window.device=vm.runtime.peripheralExtensions.microbitMore;
@@ -130,12 +131,24 @@ async function pairedRadio(p,q) {
         assert.equal(await receiver.evaluate(()=>unit.read('Number').rssi),-57);
         await sender.evaluate(()=>hw.down[1]=false);
     }
+    for(const page of [p,q]) {
+        await page.waitForFunction(()=>unit.stats?.tx===1 && unit.stats.rx===1 && unit.stats.rssi===-57);
+        assert.deepEqual(await page.evaluate(()=>[hw.sent[0],...hw.sent.slice(9,13)]),[0,42,0,0,0]);
+    }
+    await p.click('#radio-diagnostics button');
+    await q.waitForFunction(()=>unit.received===2 && unit.stats.rx===2);
+    await p.waitForFunction(()=>unit.stats.tx===2);
+    // A full UTF-8 string occupies bytes 10..28, just before the trimmed padding.
+    await p.evaluate(()=>unit.send('String','あいうえおかA'));
+    await q.waitForFunction(()=>unit.read('String').data==='あいうえおかA');
+    await q.evaluate(()=>unit.send('Value',-3.25,'名前ab'));
+    await p.waitForFunction(()=>unit.read('Value').name==='名前ab' && unit.read('Value').data===-3.25);
     await q.evaluate(()=>unit.setGroup(77));
     await q.waitForFunction(()=>hw.group===77 && document.querySelector('#radio-state').innerText.includes('受信 0 件'));
     assert.equal(await q.evaluate(()=>unit.read('Number').data),undefined);
     assert.equal(await q.locator('#traffic').textContent(),'');
     await p.evaluate(()=>unit.send('String','different'));
-    await p.waitForFunction(()=>hw.sent[1]==='different');
+    await p.waitForFunction(()=>hw.sent?.[0]===2 && hw.sent[9]===9);
     await q.waitForTimeout(220);
     assert.equal(await q.evaluate(()=>unit.read('String').data),undefined);
     await p.evaluate(()=>unit.setGroup(77));
@@ -147,7 +160,8 @@ async function pairedRadio(p,q) {
     await q.click('#halt');
     await q.waitForFunction(()=>!unit.listening && hw.pixel.every(x=>x===0));
     await q.evaluate(()=>{window.said=[];hw.number(99)});
-    await q.waitForTimeout(350);
+    await q.waitForFunction(()=>unit.stats?.group===77 && unit.stats.rx===2);
+    await q.waitForTimeout(200);
     assert.deepEqual(await q.evaluate(()=>[said,unit.received,unit.read('Number').data]),[[],0,undefined]);
     await q.click('#run');
     await q.waitForFunction(()=>unit.listening && hw.group===1);
@@ -238,8 +252,9 @@ try {
         await unit.setGroup(7);await unit.setPower(3);
         await unit.send('Number',42);await unit.send('Value',7.5,'mass');
     });
-    await p.waitForFunction(()=>hw.sent?.[0]==='value');
-    assert.deepEqual(await p.evaluate(()=>[hw.group,hw.power,hw.sent]),[7,3,['value','mass',7.5]]);
+    await p.waitForFunction(()=>hw.sent?.[0]===5);
+    assert.deepEqual(await p.evaluate(()=>[hw.group,hw.power,hw.sent.length,
+        new DataView(new Uint8Array(hw.sent).buffer).getFloat64(9,true),hw.sent[17],String.fromCharCode(...hw.sent.slice(18,22))]),[7,3,29,7.5,4,'mass']);
     await p.evaluate(()=>{hw.string('日本');hw.number(21);hw.value('abc',9.2)});
     await p.waitForFunction(()=>unit.read('Value').name==='abc');
     assert.deepEqual(await p.evaluate(()=>[unit.read('String').data,unit.read('Number').data,unit.read('Value').data,unit.read('last').rssi]),['日本',21,9.2,-57]);

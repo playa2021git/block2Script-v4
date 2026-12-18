@@ -1,5 +1,5 @@
 // Web Serial adapter for the pinned Microbit More device. No port opens on load.
-const signature = [2,2,1,66,50,83,3,1,1,0,2];
+const signature = [2,2,1,66,50,83,3,1,1,0,3];
 export const firmwareVersion = signature.slice(-3).join('.');
 const checksum = bytes => bytes.reduce((s,x)=>s+x,0)%255;
 const channel = uuid => parseInt(uuid.slice(6,8),16);
@@ -121,7 +121,7 @@ class Link {
             this.values.set(ch,bytes);
         } else if(ch===2 && bytes.length===18) this.values.set(ch,bytes);
         else if(ch>=32 && ch<=34 && bytes.length===2) this.pending.get(ch)?.({message:encode(bytes)});
-        else if(ch===49 || ch===50) this.receive(ch,bytes);
+        else if(ch===49 || ch===50 || ch===52) this.receive(ch,bytes);
         else if(ch===51 && bytes.length===4 && outputIds.includes(bytes[0])) this.output('reply',describeOutput(bytes));
         else if(bytes.length===20) this.listeners.get(ch)?.(encode(bytes));
     }

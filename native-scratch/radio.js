@@ -16,6 +16,7 @@ export function classroom(vm,device,board,log) {
     const reset=()=>{
         clearReception();
         unit.listening=false;
+        unit.stats=null;
         byThread=new WeakMap();
         unit.group=1;
         unit.power=6;
@@ -68,6 +69,11 @@ export function classroom(vm,device,board,log) {
         },
         receiveUSB(ch,b) {
             const view=new DataView(b.buffer,b.byteOffset,b.length);
+            if(ch===52 && b.length===7) {
+                unit.stats={group:b[0],power:b[1],tx:view.getUint16(2,true),
+                    rx:view.getUint16(4,true),rssi:view.getInt8(6),at:performance.now()};
+                return;
+            }
             if(ch===50 && b.length===5) {
                 scaleTime=performance.now();
                 board.scale.enabled=b[0]===1;

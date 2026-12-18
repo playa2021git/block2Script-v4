@@ -256,3 +256,8 @@ body[data-view="8"] #panel {flex:1;min-width:0;max-width:none}
 .extra-inputs small,.extra-inputs output {display:block;margin:8px 0}
 .extra-inputs output {color:#81e8da}
 #peer {margin-bottom:12px}
+
+#radio-diagnostics {margin:6px 0 10px;font-size:13px;line-height:1.6;color:#c9edff}
+#radio-diagnostics output {white-space:pre-line}
+#radio-diagnostics button {margin-top:4px;background:#116454}
+#radio-diagnostics button:disabled {opacity:.55}
