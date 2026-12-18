@@ -85,7 +85,17 @@ export function setupLayouts(native) {
     trace.id='traffic';
     trace.hidden=true;
     dock.querySelector('#signal').after(trace);
+    let radioTrace=false;
     const log=(message,ok)=>{
+        if(message===null) {
+            if(radioTrace) {
+                trace.hidden=true;
+                trace.value='';
+                radioTrace=false;
+            }
+            return;
+        }
+        radioTrace=true;
         trace.hidden=false;
         trace.value=message;
         trace.dataset.ok=String(!!ok);
@@ -95,6 +105,7 @@ export function setupLayouts(native) {
     const report=(message,failed)=>{
         $('#usb-message').textContent=message;
         log(message,!failed);
+        radioTrace=false;
         if(failed && !$('#connection').open) $('#connection').showModal();
     };
     let sent=0, replies=0;

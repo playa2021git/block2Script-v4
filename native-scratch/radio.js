@@ -8,8 +8,14 @@ export function classroom(vm,device,board,log) {
     const virtual=()=>board.mode==='virtual';
     const physical=()=>board.mode==='sync' && device.isConnected();
     const command=data=>device._ble?.command?.(data);
-    const reset=()=>{
+    const clearReception=()=>{
         latest={};
+        unit.received=0;
+        log(null);
+    };
+    const reset=()=>{
+        clearReception();
+        unit.listening=false;
         byThread=new WeakMap();
         unit.group=1;
         unit.power=6;
@@ -17,9 +23,11 @@ export function classroom(vm,device,board,log) {
         if(physical()) {command([160,1]);command([161,6]);}
     };
     const unit={
-        board, vm, group:1, power:6, peer:null, number:1,
+        board, vm, listening:false, received:0, group:1, power:6, peer:null, number:1,
         setGroup(value) {
-            unit.group=bound(value,255);
+            const group=bound(value,255);
+            if(group!==unit.group) clearReception();
+            unit.group=group;
             if(physical()) return command([160,unit.group]);
         },
         setPower(value) {
@@ -39,7 +47,9 @@ export function classroom(vm,device,board,log) {
             if(physical()) {
                 const bytes=new Uint8Array(kind==='String'?0:8);
                 if(bytes.length) new DataView(bytes.buffer).setFloat64(0,data,true);
+                const link=device._ble;
                 await command([162+kinds.indexOf(kind),...bytes,...text]);
+                if(link!==device._ble || !physical()) return;
                 log('USB → 無線　'+description+'（受信未確認）',true);
             } else if(virtual()) {
                 const peer=unit.peer;
@@ -52,6 +62,7 @@ export function classroom(vm,device,board,log) {
         },
         receive(msg) {
             if(!virtual() && !physical()) return;
+            unit.received++;
             latest[msg.kind]=latest.last=msg;
             for(const thread of vm.runtime.startHats('b2sradio_when'+msg.kind)) byThread.set(thread,msg);
         },
@@ -66,7 +77,7 @@ export function classroom(vm,device,board,log) {
                 else delete device.receivedData.weight;
                 return;
             }
-            if(ch!==49 || b.length<10 || b[0]>2 || !physical()) return;
+            if(ch!==49 || b.length<10 || b[0]>2 || !physical() || !unit.listening) return;
             const kind=kinds[b[0]],text=decoder.decode(b.slice(10));
             const data=kind==='String'?text:view.getFloat64(2,true);
             if(kind!=='String' && !Number.isFinite(data)) return;
@@ -91,5 +102,12 @@ export function classroom(vm,device,board,log) {
     };
     vm.runtime.b2s=unit;
     vm.runtime.on('PROJECT_LOADED',reset);
+    // USB packets can arrive even after Stop. Dispatch receive hats only
+    // while the same project can also drive the physical display.
+    vm.runtime.on('PROJECT_STOP_ALL',()=>{
+        unit.listening=false;
+        if(physical()) clearReception();
+    });
+    vm.runtime.on('PROJECT_START',()=>{unit.listening=physical();});
     return unit;
 }

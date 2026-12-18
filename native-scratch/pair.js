@@ -199,7 +199,9 @@ export function simulator(first,dock,pcb,log,visibility) {
             lastMode=state;
             dual=next;
             visibility(used);
-            peer.hidden=banner.hidden=!dual;
+            peer.hidden=!dual;
+            banner.hidden=!used || (!dual && first.board.mode!=='sync');
+            delete banner.dataset.ok;
             dock.classList.toggle('dual',dual);
             if(dual) {
                 banner.after(peer);
@@ -211,6 +213,15 @@ export function simulator(first,dock,pcb,log,visibility) {
                 if(frame) teardown();
                 title.textContent='micro:bit V2';
             }
+        }
+        if(used && first.board.mode==='sync') {
+            const label='実機 1 台　グループ '+first.group;
+            if(title.textContent!==label) title.textContent=label;
+            const message=first.listening
+                ? '無線待受中　受信 '+first.received+' 件｜相手は別の端末に接続'
+                : '両方の端末で緑の旗を押すと無線を受信します。仮想2台は「USB 設定」→「仮想のみ」';
+            if(banner.textContent!==message) banner.textContent=message;
+            return;
         }
         if(!dual) return;
         const label='基板 1　グループ '+first.group;

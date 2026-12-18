@@ -113,17 +113,27 @@ async function pairedRadio(p,q) {
             window.said=[];
             vm.runtime.on('SAY',(target,type,text)=>said.push(String(text)));
         },sb3);
+        // Test both orders: USB first on p, the downloaded lesson first on q.
+        if(page===q) {
+            await page.waitForFunction(()=>unit.peer && document.querySelector('#peer'));
+            await page.click('#usb');
+        }
+        await page.waitForFunction(()=>unit.board.mode==='sync' && !unit.peer &&
+            document.querySelector('#radio-state').innerText.includes('緑の旗'));
         await page.click('#run');
         await page.waitForFunction(()=>hw.group===1 && hw.power===6 && unit.board.mode==='sync' && !unit.peer);
     }
     for(const [sender,receiver] of [[p,q],[q,p]]) {
         await sender.evaluate(()=>hw.down[1]=true);
         await receiver.waitForFunction(()=>said.includes('42') && hw.pixel.filter(Boolean).length===16);
+        await receiver.waitForFunction(()=>document.querySelector('#radio-state').innerText.includes('受信 1 件'));
         assert.equal(await receiver.evaluate(()=>unit.read('Number').rssi),-57);
         await sender.evaluate(()=>hw.down[1]=false);
     }
     await q.evaluate(()=>unit.setGroup(77));
-    await q.waitForFunction(()=>hw.group===77);
+    await q.waitForFunction(()=>hw.group===77 && document.querySelector('#radio-state').innerText.includes('受信 0 件'));
+    assert.equal(await q.evaluate(()=>unit.read('Number').data),undefined);
+    assert.equal(await q.locator('#traffic').textContent(),'');
     await p.evaluate(()=>unit.send('String','different'));
     await p.waitForFunction(()=>hw.sent[1]==='different');
     await q.waitForTimeout(220);
@@ -133,6 +143,20 @@ async function pairedRadio(p,q) {
     await q.waitForFunction(()=>unit.read('String').data==='グラム');
     await q.evaluate(()=>unit.send('Value',-3.5,'mass'));
     await p.waitForFunction(()=>unit.read('Value').name==='mass' && unit.read('Value').data===-3.5);
+    // Stop must also prevent the receive hat from restarting a sprite.
+    await q.click('#halt');
+    await q.waitForFunction(()=>!unit.listening && hw.pixel.every(x=>x===0));
+    await q.evaluate(()=>{window.said=[];hw.number(99)});
+    await q.waitForTimeout(350);
+    assert.deepEqual(await q.evaluate(()=>[said,unit.received,unit.read('Number').data]),[[],0,undefined]);
+    await q.click('#run');
+    await q.waitForFunction(()=>unit.listening && hw.group===1);
+    await p.evaluate(async()=>{await unit.setGroup(1);await unit.send('Number',17)});
+    await q.waitForFunction(()=>said.includes('17') && hw.pixel.filter(Boolean).length===16);
+    await q.click('#link');
+    await q.click('#simulate');
+    await q.waitForFunction(()=>unit.peer && document.querySelector('#peer'));
+    assert.equal(await q.evaluate(()=>unit.read('Number').data),undefined);
     console.log('Two independent USB sessions with the same firmware and radio.sb3 exchanged button events, LEDs, numbers, strings and named values.');
 }
 
@@ -202,6 +226,7 @@ try {
     assert.equal(await p.evaluate(()=>hw.modes[100]),'input');
     await call('setAnalogOut',{PIN:'0',LEVEL:100});
     await reopen(p);
+    await p.click('#run');
     await p.evaluate(()=>{hw.scale=true;hw.down[1]=true});
     await p.waitForFunction(()=>unit.scaleConnected() && device.isButtonPressed('A'));
     assert.equal(await p.evaluate(()=>unit.weight()),315);
@@ -220,8 +245,6 @@ try {
     assert.deepEqual(await p.evaluate(()=>[unit.read('String').data,unit.read('Number').data,unit.read('Value').data,unit.read('last').rssi]),['日本',21,9.2,-57]);
     await p.evaluate(()=>hw.down[1]=false);
     const q=await station();
-    await q.click('#usb');
-    await q.waitForFunction(()=>unit.board.mode==='sync');
     await pairedRadio(p,q);
     await q.close();
     // Reproduce the original classroom program using real VM hats and USB packets.
