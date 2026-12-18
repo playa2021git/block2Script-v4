@@ -17,6 +17,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: firmware/package-lock.json
+      - name: Rebuild and compare the shared microbit V2 HEX
+        working-directory: firmware
+        run: |
+          npm ci --legacy-peer-deps --ignore-scripts --no-audit
+          npm run build
+          git diff --exit-code -- B2SV3.hex
+      - uses: actions/setup-node@v4
+        with:
           node-version: '22'
           cache: npm
       - run: npm ci --legacy-peer-deps
@@ -49,7 +60,8 @@ jobs:
         working-directory: pages-dist
         run: |
           echo "$GITHUB_SHA" > revision.txt
-          sha256sum index.html assets/index-*.js firmware/B2SV3.hex examples/*.sb3 > SHA256SUMS
+          test "$(find . -iname '*.hex' | wc -l)" -eq 1
+          sha256sum index.html assets/index-*.js assets/index-*.css stretch3-dist/lib.min.js firmware/B2SV3.hex examples/*.sb3 > SHA256SUMS
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -79,7 +91,7 @@ jobs:
                 echo "Verified $path"
               done < sums
               grep -q 'firmware/B2SV3.hex' sums
-              grep -q 'examples/radio.sb3' sums
+              for example in io radio scale; do grep -Fq "examples/$example.sb3" sums; done
               exit 0
             fi
             sleep 10

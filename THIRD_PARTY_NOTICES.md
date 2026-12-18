@@ -48,3 +48,8 @@ The inventory additionally traverses declared runtime dependencies, including pa
 - [pxt-mini-scales](https://github.com/playa2021git/pxt-mini-scales) のレジスタ仕様と手順を参照。MIT、Copyright (c) 2026 TechLoveworkcatlove。[ライセンス](firmware/MiniScales-LICENSE.txt)。
 - [MakeCode micro:bit](https://github.com/microsoft/pxt-microbit)、[PXT](https://github.com/microsoft/pxt)、[共通パッケージ](https://github.com/microsoft/pxt-common-packages) は MIT。[Microsoft の表示](firmware/MakeCode-LICENSE.txt)。共通 HEX は標準 Radio・core を使った MakeCode プログラム。バージョンと依存は firmware/package-lock.json を参照。
 - pxt-mbit-more-v2 と Prompt Builder は参考資料のみで、それらのソースや画像は再配布していません。カメラ選択拡張の公開除外を継続しています。
+
+### 共通 HEX に関する表記
+
+- PXT が指定する [codal-microbit-v2 v0.3.5](https://github.com/lancaster-university/codal-microbit-v2/tree/v0.3.5)、[codal-core](https://github.com/lancaster-university/codal-core/tree/e6b061f2a6d8977811e3025da387d3007e5796f2)、[codal-nrf52](https://github.com/lancaster-university/codal-nrf52/tree/1fbb7240290fe36a55c61378f5cdeb7640f3ec4a)、[microbit-v2-samples v0.2.13](https://github.com/lancaster-university/microbit-v2-samples/tree/v0.2.13) は同一の [MIT 表記](firmware/CODAL-LICENSE.txt)。Copyright (c) 2017 Lancaster University.
+- CODAL の [依存 SDK](https://github.com/microbit-foundation/codal-microbit-nrf5sdk/tree/4b8abc690f6c9fca6132e6db5ee13a795a263f88) の [権利表示と利用条件](firmware/nRF5-LICENCE.txt) を同梱します。HEX の使用対象は Nordic Semiconductor 製 IC を搭載した micro:bit V2 に限ります。

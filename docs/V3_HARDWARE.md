@@ -1,6 +1,6 @@
 # 授業前の実機試験
 
-[試験サイト](https://playa2021git.github.io/block2script-v3/)　[共通 HEX 1.0.0](https://playa2021git.github.io/block2script-v3/firmware/B2SV3.hex)　[無線作品](https://playa2021git.github.io/block2script-v3/examples/radio.sb3)　[重量作品](https://playa2021git.github.io/block2script-v3/examples/scale.sb3)
+[試験サイト](https://playa2021git.github.io/block2script-v3/)　[共通 HEX 1.0.1](https://playa2021git.github.io/block2script-v3/firmware/B2SV3.hex)　[LED と音](https://playa2021git.github.io/block2script-v3/examples/io.sb3)　[無線作品](https://playa2021git.github.io/block2script-v3/examples/radio.sb3)　[重量作品](https://playa2021git.github.io/block2script-v3/examples/scale.sb3)
 
 ## 準備
 
@@ -28,7 +28,7 @@
 
 ## 出力と停止
 
-動力負荷は引き続き外します。出力は電気的に安全な試験回路で教員が確認します。P0 と GND の間にテスターを接続し、A で P0 のアナログ出力 0%、B で 100% の作品を実行します。電圧がほぼ 0 V と基板の電源電圧の間で変化し、赤い停止で LOW に戻ることを確認します。音の試験では P0 の外付け回路を外し、440 Hz、低めの音量で短く発音して停止してください。
+動力負荷は引き続き外します。出力は電気的に安全な試験回路で教員が確認します。io.sb3 を開き USB 接続します。P0 と GND の間にテスターを接続し、A で P0 のアナログ出力 0%、B で 100% の作品を実行します。電圧がほぼ 0 V と基板の電源電圧の間で変化し、赤い停止で LOW に戻ることを確認します。音の試験では P0 の外付け回路を外し、緑の旗を押してから金色のロゴに触れます。内蔵スピーカーから 440 Hz の音が約 0.5 秒間鳴り、止まるか確認します。
 
 通信断は教員が安全な無負荷の状態で確認します。基板への電源を維持したままタブを閉じた場合、通常は停止命令で、通信が途絶えた場合は最後の生存通知から約 1.4 秒後に出力と音が止まる設計です。USB 電源自体を切った試験では監視機能の確認にはなりません。外部ドライバの極性を確認し、独立した遮断手段を用意してください。動力負荷を端子に直結しないでください。
 

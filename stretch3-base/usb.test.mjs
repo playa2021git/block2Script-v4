@@ -5,18 +5,23 @@ import assert from 'node:assert/strict';
 import {boardModel} from '../tests/board-model.mjs';
 const source=stripTypeScriptTypes(await readFile('firmware/main.ts','utf8'));
 const browser=await chromium.launch({executablePath:process.env.BLOCK2SCRIPT_BROWSER});
-const p=await browser.newPage({viewport:{width:1366,height:768}});
-p.setDefaultTimeout(8000);
+const context=await browser.newContext({viewport:{width:1366,height:768}});
 const errors=[];
-p.on('pageerror',err=>{errors.push(err.message);console.error(err.message)});
-try {
+async function station() {
+    const p=await context.newPage();
+    p.setDefaultTimeout(15000);
+    p.on('pageerror',err=>{errors.push(err.message);console.error(err.message)});
     await p.goto(process.env.BLOCK2SCRIPT_TEST_URL||'http://127.0.0.1:5175/block2script-v3/');
     await p.waitForSelector('#link');
     await p.evaluate(([model,src])=>{
         const create=new Function('return '+model)();
         const hw=window.hw=create(src);
-        hw.other=create(src);
-        hw.other.other=hw;
+        // Only RF propagation is shared. USB, firmware, VM and user inputs are separate.
+        const air=new BroadcastChannel('b2s-test-radio');
+        air.onmessage=({data})=>{
+            if(hw.group===data.group) hw[data.type](...data.args);
+        };
+        hw.transmit=(type,args)=>air.postMessage({type,args,group:hw.group});
         window.vm=document.querySelector('#scratch-frame').contentWindow.scratchNative.vm;
         window.unit=vm.runtime.b2s;
         window.device=vm.runtime.peripheralExtensions.microbitMore;
@@ -24,8 +29,46 @@ try {
             getPorts:async()=>hw.chosen?[hw.port]:[],
             requestPort:async()=>{hw.chosen++;return hw.port}
         }});
-        hw.old=true;
     },[boardModel.toString(),source]);
+    return p;
+}
+
+async function pairedRadio(p,q) {
+    const sb3=(await readFile('examples/radio.sb3')).toString('base64');
+    for(const page of [p,q]) {
+        await page.evaluate(async data=>{
+            const Bytes=document.querySelector('#scratch-frame').contentWindow.Uint8Array;
+            await vm.loadProject(Bytes.from(atob(data),c=>c.charCodeAt(0)));
+            vm.emitWorkspaceUpdate();
+            window.said=[];
+            vm.runtime.on('SAY',(target,type,text)=>said.push(String(text)));
+        },sb3);
+        await page.click('#run');
+        await page.waitForFunction(()=>hw.group===1 && hw.power===6 && unit.board.mode==='sync' && !unit.peer);
+    }
+    for(const [sender,receiver] of [[p,q],[q,p]]) {
+        await sender.evaluate(()=>hw.down[1]=true);
+        await receiver.waitForFunction(()=>said.includes('42') && hw.pixel.filter(Boolean).length===16);
+        assert.equal(await receiver.evaluate(()=>unit.read('Number').rssi),-57);
+        await sender.evaluate(()=>hw.down[1]=false);
+    }
+    await q.evaluate(()=>unit.setGroup(77));
+    await q.waitForFunction(()=>hw.group===77);
+    await p.evaluate(()=>unit.send('String','different'));
+    await p.waitForFunction(()=>hw.sent[1]==='different');
+    await q.waitForTimeout(220);
+    assert.equal(await q.evaluate(()=>unit.read('String').data),undefined);
+    await p.evaluate(()=>unit.setGroup(77));
+    await p.evaluate(()=>unit.send('String','グラム'));
+    await q.waitForFunction(()=>unit.read('String').data==='グラム');
+    await q.evaluate(()=>unit.send('Value',-3.5,'mass'));
+    await p.waitForFunction(()=>unit.read('Value').name==='mass' && unit.read('Value').data===-3.5);
+    console.log('Two independent USB sessions with the same firmware and radio.sb3 exchanged button events, LEDs, numbers, strings and named values.');
+}
+
+try {
+    const p=await station();
+    await p.evaluate(()=>hw.old=true);
     await p.click('#usb');
     await p.waitForFunction(()=>document.querySelector('#usb-message').textContent.includes('ファームウェア'));
     await p.evaluate(()=>hw.old=false);
@@ -37,6 +80,7 @@ try {
         await p.waitForFunction(()=>!device.bleBusy);
         return p.evaluate(([name,args])=>vm.runtime._primitives['microbitMore_'+name](args,{yield(){throw Error('retry')}}),[name,args]);
     };
+    assert.deepEqual(await p.evaluate(()=>[hw.speaker,hw.audioPin]),[true,false]);
     await call('setAnalogOut',{PIN:'0',LEVEL:100});
     await call('playTone',{FREQ:440,VOL:100});
     await p.waitForFunction(()=>hw.levels[100]===1023 && hw.tone===440);
@@ -57,6 +101,29 @@ try {
     await p.evaluate(()=>{hw.string('日本');hw.number(21);hw.value('abc',9.2)});
     await p.waitForFunction(()=>unit.read('Value').name==='abc');
     assert.deepEqual(await p.evaluate(()=>[unit.read('String').data,unit.read('Number').data,unit.read('Value').data,unit.read('last').rssi]),['日本',21,9.2,-57]);
+    await p.evaluate(()=>hw.down[1]=false);
+    const q=await station();
+    await q.click('#usb');
+    await q.waitForFunction(()=>unit.board.mode==='sync');
+    await pairedRadio(p,q);
+    await q.close();
+    // Reproduce the original classroom program using real VM hats and USB packets.
+    await p.evaluate(async data=>{
+        const Bytes=document.querySelector('#scratch-frame').contentWindow.Uint8Array;
+        await vm.loadProject(Bytes.from(atob(data),c=>c.charCodeAt(0)));
+        vm.emitWorkspaceUpdate();
+    },(await readFile('examples/io.sb3')).toString('base64'));
+    await p.waitForFunction(()=>hw.levels[100]===0 && unit.board.mode==='sync');
+    await p.evaluate(()=>hw.down[2]=true);
+    await p.waitForFunction(()=>hw.levels[100]===1023);
+    await p.evaluate(()=>{hw.down[2]=false; hw.down[1]=true;});
+    await p.waitForFunction(()=>hw.levels[100]===0);
+    await p.click('#run');
+    await p.evaluate(()=>{hw.down[1]=false; hw.down[121]=true;});
+    await p.waitForFunction(()=>hw.tone===440);
+    await p.waitForFunction(()=>hw.tone===0);
+    await p.evaluate(()=>hw.down[121]=false);
+    console.log('io.sb3 passed with simulated A, B and logo input and firmware PWM and tone output.');
     await p.click('#halt');
     await p.waitForFunction(()=>hw.levels[100]===0 && hw.tone===0);
     await p.click('#run');

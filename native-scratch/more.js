@@ -73,6 +73,7 @@ export function attachMore(vm, device, paint) {
             delete device.receivedData.distance;
         }
         if (groveParts.includes(part)) board.setShield(true);
+        signals.delete(pin);
         board.ports[pin] = makePort(part);
         if (part === 'distance') {
             previousEchoPort = board.ports[1];
@@ -103,6 +104,42 @@ export function attachMore(vm, device, paint) {
         if (tare) scale.offset = mass;
         publish('weight',mass-scale.offset);
     };
+    // These signals model an unconnected pin, an external logic level or an output.
+    const signals = new Map();
+    function signal(pin) {
+        if (!signals.has(pin)) signals.set(pin,{pull:0,watch:0,changed:performance.now()});
+        return signals.get(pin);
+    }
+    board.pins = device.gpio || [0,1,2,8,12,13,14,15,16];
+    board.signal = signal;
+    board.high = pin=>!!device.readDigitalLevel(pin);
+    board.setInput = (pin,value)=>{
+        if (!virtual()) return;
+        const state=signal(pin);
+        const old=device.readDigitalLevel(pin);
+        state.input=value;
+        const port=board.ports[pin];
+        if (port?.part==='pir') port.motion=!!value;
+        const high=device.readDigitalLevel(pin);
+        if (old===high || !state.watch) return;
+        const now=performance.now();
+        const edge=state.watch===1;
+        const event=edge ? (high?2:3) : (high?5:4);
+        const duration=edge ? now : (now-state.changed)*1000;
+        device._pinEvents[pin] ??= {};
+        device._pinEvents[pin][event]={value:Math.max(1,Math.round(duration)),timestamp:++stamp};
+        state.changed=now;
+    };
+    function output(pin,level,angle=null) {
+        const state=signal(pin);
+        Object.assign(state,{watch:0,level,angle});
+        const port=board.ports[pin];
+        if (port && ['auto','led','pump','vibrator'].includes(port.part)) {
+            port.level=level;
+            port.angle=angle;
+            port.driven=true;
+        }
+    }
     let generation = 0;
     let armed = false;
     let toneActive = false;
@@ -157,6 +194,7 @@ export function attachMore(vm, device, paint) {
             // Scratch polls timestamps even after a transport change.
             device.gestureEvents = {};
         }
+        signals.clear();
         board.mode = mode;
         vm.runtime.b2s?.reset();
         board.setShield(false);
@@ -231,7 +269,9 @@ export function attachMore(vm, device, paint) {
         if (batches.get(batch) !== generation) return Promise.resolve();
         // Upstream stops audio on PROJECT_STOP_ALL without a Scratch thread.
         const stopping = toneActive && batch.length === 1 && batch[0].id === STOP_TONE;
-        if (!allowed(util) && !(stopping && fresh())) return Promise.resolve();
+        // Input hats configure touch as soon as a project loads, before the flag.
+        const sensorSetup = batch.length === 1 && [1,2].includes(batch[0].id);
+        if (!allowed(util) && !((stopping || sensorSetup) && fresh())) return Promise.resolve();
         for (const command of batch) commands.set(command,generation);
         return original.sendCommandSet(batch,util);
     };
@@ -248,6 +288,16 @@ export function attachMore(vm, device, paint) {
     }
     const settle = () => new Promise(resolve=>setTimeout(resolve,30));
     let nextShake = 0;
+    board.gesture = name=>{
+        if (!virtual()) return;
+        if (name==='SHAKE') return board.shake();
+        if (name==='FACE_UP' || name==='FACE_DOWN') {
+            orientation=name;
+            board.pitch=0;
+            board.roll=name==='FACE_UP'?0:180;
+        }
+        queue(name);
+    };
     board.shake = ()=>{
         const now = performance.now();
         if (!virtual() || now < nextShake) return;
@@ -271,7 +321,13 @@ export function attachMore(vm, device, paint) {
     intercept('readCompassHeading', ()=>board.sensors.heading);
     intercept('configMic', async enabled=>enabled);
     intercept('readSoundLevel', ()=>board.sensors.sound * 255 / 100);
-    intercept('readMagneticForce', ()=>board.sensors.magnetic);
+    intercept('readMagneticForce', axis=>{
+        const field=board.sensors.magnetic;
+        const direction=board.sensors.heading*Math.PI/180;
+        if (axis==='x') return Math.round(field*Math.sin(direction));
+        if (axis==='y') return Math.round(field*Math.cos(direction));
+        return axis==='z' ? 0 : field;
+    });
     intercept('playTone', (frequency,volume)=>{
         const engine = vm.runtime.audioEngine;
         const context = engine?.audioContext;
@@ -314,28 +370,43 @@ export function attachMore(vm, device, paint) {
         const port = board.ports[pin];
         return port?.part === 'soil' ? port.value : 0;
     });
+    if (device.setPullMode) intercept('setPullMode',(pin,pull)=>{
+        Object.assign(signal(pin),{pull,level:undefined,angle:null});
+        return settle();
+    });
+    if (device.listenPinEventType) intercept('listenPinEventType',(pin,watch)=>{
+        const state=signal(pin);
+        state.watch=watch;
+        state.changed=performance.now();
+        if (watch) state.level=undefined;
+        return settle();
+    });
     intercept('setPinOutput',(pin,on)=>{
         const port = board.ports[pin];
         if (port?.part === 'distance' && on) board.measure();
-        if (['pump','vibrator'].includes(port?.part)) port.level = on ? 100 : 0;
+        output(pin,on ? 100 : 0);
         return settle();
     });
     intercept('setPinPWM',(pin,value)=>{
-        const port = board.ports[pin];
-        if (port?.part === 'vibrator') port.level = Math.round(value*100/1024);
+        output(pin,Math.round(value*100/1024));
         return settle();
     });
     intercept('sendData',(label,data)=>{
         if (scale.enabled && (label === 'tare' || (label === 'cmd' && String(data).trim().toLowerCase() === 'tare'))) {
             board.weigh(scale.mass,true);
+        } else if (label && label!=='weight') {
+            const n=Number(data);
+            publish(label.slice(0,8),Number.isNaN(n)?String(data).slice(0,11):n);
         }
         return settle();
     });
     vm.runtime.on('PROJECT_STOP_ALL',()=>{
+        if (virtual()) for (const state of signals.values()) if (state.level!==undefined) state.level=0;
         if (virtual()) board.ports.forEach(port=>{port.level = 0;});
     });
     device.setPinServo = (pin, angle, ...args) => {
         if (!virtual()) return original.setPinServo(pin, angle, ...args);
+        output(pin,0,angle);
         const port = board.ports[pin];
         if (port && (port.part === 'auto' || port.part === 'servo')) {
             port.angle = angle;
@@ -345,7 +416,10 @@ export function attachMore(vm, device, paint) {
     device.readDigitalLevel = pin => {
         if (!virtual()) return original.readDigitalLevel(pin);
         const port = board.ports[pin];
-        return Number(port?.part === 'pir' && port.motion);
+        if (port?.part === 'pir') return Number(port.motion);
+        const state=signal(pin);
+        if (state.level!==undefined) return Number(state.level>0);
+        return Number(state.input ?? (state.pull===2));
     };
     let scrollTimer;
     function stopScroll() {
@@ -393,6 +467,7 @@ export function attachMore(vm, device, paint) {
     device.isButtonPressed = name => virtual() ? board.pressed.has(name) : original.isButtonPressed(name);
     board.press = (name, down) => {
         if (!virtual() || board.pressed.has(name) === down) return;
+        if (/^P[012]$/.test(name)) board.setInput(Number(name.slice(1)),down ? 1 : undefined);
         if (down) {
             board.pressed.add(name);
             queue(name+':DOWN');

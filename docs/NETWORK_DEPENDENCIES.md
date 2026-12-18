@@ -13,7 +13,7 @@
 | 上流GUI/VM設定のScratch資産サーバー | 追加スプライト・音等 | 追加資産取得に失敗。Block2Botは同梱 |
 | 音源の取得先は実通信で確認が必要 | 音楽 | 音が出ない可能性 |
 
-カメラや音声を使う前に拡張とモデル設定の送信先・目的を確認してください。Camera Selector配布元からの取得は公開版に含めません。Bluetoothは端末・実機間通信ですが、ファームウェアの準備は別途必要です。
+カメラや音声を使う前に拡張とモデル設定の送信先・目的を確認してください。Camera Selector配布元からの取得は公開版に含めません。V3 は Web Serial で USB 接続します。基板にはあらかじめ共通 HEX を書き込みます。Radio は同じグループの近隣の機器にも届き、暗号化されません。
 
 ビルド時のみ：codeload.github.com（hash固定ソース）、registry.npmjs.org（lock固定依存）、downloads.scratch.mit.edu（上流micro:bit準備）。実行時通信と区別してください。
 

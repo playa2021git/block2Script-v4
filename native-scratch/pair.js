@@ -13,6 +13,42 @@ export function usesRadio(vm) {
     return originals(vm).some(t=>Object.values(t.blocks._blocks).some(b=>b.opcode.startsWith('b2sradio_')));
 }
 
+// Additional manual stimuli are available independently on both simulators.
+export function extraInputs(container,getBoard) {
+    const controls=document.createElement('details');
+    controls.className='extra-inputs';
+    controls.innerHTML=`<summary>動き・端子のテスト</summary>
+        <label>動き <select class="gesture">
+          <option value="SHAKE">ゆさぶる</option><option value="FACE_DOWN">裏返す</option>
+          <option value="FACE_UP">表に戻す</option><option value="FREEFALL">自由落下</option>
+          <option value="G3">3G</option><option value="G6">6G</option><option value="G8">8G</option>
+        </select></label>
+        <button type="button">この動きを試す</button>
+        <label>端子 <select class="pin"></select></label>
+        <label>外部入力 <select class="input">
+          <option value="">開放</option><option value="0">LOW</option><option value="1">HIGH</option>
+        </select></label>
+        <output></output>
+        <small>基板の金色の 0・1・2 を押すとタッチ入力になります。</small>`;
+    container.append(controls);
+    const pin=controls.querySelector('.pin');
+    const select=controls.querySelector('.input');
+    const output=controls.querySelector('output');
+    controls.querySelector('button').onclick=()=>getBoard()?.gesture(controls.querySelector('.gesture').value);
+    select.onchange=()=>getBoard()?.setInput(+pin.value,select.value===''?undefined:Number(select.value));
+    return ()=>{
+        if (!controls.open) return;
+        const board=getBoard();
+        if (!board) return;
+        if (!pin.length) for(const n of board.pins) pin.add(new Option('P'+n,n));
+        const state=board.signal(+pin.value);
+        if (document.activeElement!==select) select.value=String(state.input??'');
+        const text=state.angle!=null ? 'サーボ '+state.angle+'°' : state.level!=null ? '出力 '+state.level+'%' :
+            '入力 '+(board.high(+pin.value)?'HIGH':'LOW')+['','（プルダウン）','（プルアップ）'][state.pull];
+        if(output.value!==text) output.value=text;
+    };
+}
+
 // The VM dispatch registry is global. Give board 2 its own realm, storage,
 // event scheduler and sprites; never copy a running thread or the USB link.
 export function simulator(first,dock,pcb,log,visibility) {
@@ -40,6 +76,7 @@ export function simulator(first,dock,pcb,log,visibility) {
     const dots=copy.querySelectorAll('i');
     const title=dock.querySelector('strong');
     let second,frame,opening,revision=0,saved='',busy=false,requested=false,dual=false;
+    const refreshExtra=extraInputs(peer.querySelector('details'),()=>second?.board);
     let autoRun=0;
     const display=peer.querySelector('output');
     const stop=()=>{
@@ -123,6 +160,7 @@ export function simulator(first,dock,pcb,log,visibility) {
     }
     const run=vm.greenFlag.bind(vm);
     vm.greenFlag=async()=>{
+        rescan=true;
         refresh();
         if(!dual || !usesRadio(vm)) return run();
         const current=++autoRun;
@@ -139,8 +177,9 @@ export function simulator(first,dock,pcb,log,visibility) {
         second?.vm.stopAll();
     });
     vm.runtime.on('PROJECT_LOADED',()=>{saved='';revision++;stop();schedule();});
-    let debounce;
+    let debounce,hasRadio=false,rescan=true;
     function schedule() {
+        rescan=true;
         if(debounce) return;
         debounce=setTimeout(()=>{debounce=null;refresh();if(dual) sync();},220);
     }
@@ -149,7 +188,11 @@ export function simulator(first,dock,pcb,log,visibility) {
     vm.on('b2s-draft',schedule);
     let lastMode='';
     function refresh() {
-        const used=usesRadio(vm) || !!vm.b2sDraftRadio;
+        if(rescan) {
+            hasRadio=usesRadio(vm);
+            rescan=false;
+        }
+        const used=hasRadio || !!vm.b2sDraftRadio;
         const next=used && first.board.mode==='virtual';
         const state=used+'-'+first.board.mode;
         if(lastMode!==state) {
@@ -173,13 +216,23 @@ export function simulator(first,dock,pcb,log,visibility) {
         const label='基板 1　グループ '+first.group;
         if(title.textContent!==label) title.textContent=label;
         if(!second) return;
-        if(first.peer) display.value='グループ '+second.group;
-        banner.textContent=first.group===second.group?'同じグループ':'グループが異なります';
-        banner.dataset.ok=String(first.group===second.group);
+        const group='グループ '+second.group;
+        if(first.peer && display.value!==group) display.value=group;
+        const same=first.group===second.group;
+        const message=same?'同じグループ':'グループが異なります';
+        if(banner.textContent!==message) {
+            banner.textContent=message;
+            banner.dataset.ok=String(same);
+        }
         if(document.activeElement!==groupInput && groupInput.valueAsNumber!==second.group) groupInput.value=second.group;
         const b=second.board;
-        peer.querySelector('label output').value=second.weight()+' g';
-        peer.querySelector('.ports').value=b.ports.map((p,i)=>'P'+i+' '+(p.angle??p.level)+(p.angle===null?'%':'°')).join('　')+' '+(b.tone||'');
+        if(!peer.querySelector('details').open) return;
+        refreshExtra();
+        const weight=peer.querySelector('label output');
+        if(weight.value!==second.weight()+' g') weight.value=second.weight()+' g';
+        const ports=peer.querySelector('.ports');
+        const status=b.ports.map((p,i)=>'P'+i+' '+(p.angle??p.level)+(p.angle===null?'%':'°')).join('　')+' '+(b.tone||'');
+        if(ports.value!==status) ports.value=status;
     }
     const groupInput=peer.querySelector('#peer-group');
     groupInput.onchange=()=>second?.setGroup(groupInput.value);
@@ -191,8 +244,8 @@ export function simulator(first,dock,pcb,log,visibility) {
         if(key==='mass') second.board.weigh(input.valueAsNumber);
         else second.board[key]=input.valueAsNumber;
     };
-    for(const el of copy.querySelectorAll('button,.touch-pad')) {
-        const key=el.textContent || 'LOGO';
+    for(const el of copy.querySelectorAll('button,.touch-pad,[data-touch]')) {
+        const key=el.dataset.touch || el.textContent || 'LOGO';
         const press=down=>{second?.board.press(key,down);el.classList.toggle('pressed',down);};
         el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);press(true);};
         el.onlostpointercapture=el.onblur=()=>press(false);

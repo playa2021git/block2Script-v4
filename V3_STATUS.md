@@ -11,10 +11,18 @@ V2 の ca327db から分岐。実機試験前の版です。前世代の実績�
 
 ## ビルドと模擬検証
 
-- 公開用ビルドと単体試験を実施。ファームウェアは **1.0.0**。PXT で [共通 HEX](firmware/B2SV3.hex) を生成し、V2 対象、Bluetooth 無効、HEX レコードのチェックサムを確認。
-- Chromium で 1366×768 の起動、Script 往復、未反映草稿、2台の独立した LED、双方向通信とグループ違い、Undo、SB3 再読込、重量の変更・ゼロ補正、旧作品の読込を確認。
-- Web Serial と MakeCode の周辺機器を模擬し、実際の main.ts を実行。旧版拒否、許可済みポートの再利用、ボタン、PWM、音、無線、重量、停止と通信断のタイムアウトを確認。ネイティブの通信・電気特性は含まない。
+- 公開用ビルドと単体試験を実施。ファームウェアは **1.0.1**。Node.js 22 と 24 の別環境でバイト単位で一致。PXT で [共通 HEX](firmware/B2SV3.hex) を生成し、V2 対象、Bluetooth 無効、HEX レコードのチェックサムを確認。
+- Chromium で 1366×768 の起動、Script 往復、未反映草稿、2台の独立した LED、双方向通信とグループ違い、実ブロックの削除と Undo・Redo、SB3 再読込、重量の変更・ゼロ補正、旧作品の読込を確認。
+- Web Serial と MakeCode の周辺機器を模擬し、実際の main.ts を実行。旧版拒否、許可済みポートの再利用、ボタン、PWM、音、重量、停止と通信断のタイムアウトを確認。2ページで独立した USB と同じファームウェアを起動して radio.sb3 の双方向動作、グループ違い、文字列、名前付き数値を確認。io.sb3 の A・B・ロゴで P0 と音を検査。ネイティブの通信・電気特性は含まない。
 - 再実行は README のビルド後、stretch3-base/qa に npm ci で依存を導入し、Playwright Chromium を用意する。node scripts/serve-pages.mjs を起動して別の端末で node stretch3-base/classroom.test.mjs と node stretch3-base/usb.test.mjs を実行。全試験は [.github/workflows/pages.yml](.github/workflows/pages.yml) 参照。
+
+- V3 の io.sb3 を V2 のエディターで読込・再保存し、V3 に戻して 13 個のブロックと microbitMore の拡張 ID を照合。Stretch3 の公開サイトでの確認は別途必要。
+- 公開手順は [初回の Actions](https://github.com/playa2021git/block2script-v3/actions/runs/50249384206) で公開 URL とビルドの一致を確認。最新版の照合は各リビジョンの deploy ジョブで実施。
+
+## 1.0.1 での変更
+
+- 音声は V2 内蔵スピーカーに限定。配布先では旧 Scratch の HEX を除外。1.0.0 の試験版を使った場合は新しい HEX を転送する。
+- 入力の読み落とし対策として、Microbit More のボタン・動き・端子・ラベルの前回値を VM の同一ステップ末尾で更新。0% と 100% がわかる仮想 LED、P0～P2 タッチ、追加ジェスチャー、外部入力とプル設定、旧 Scratch microbit_* 用の共通デバイス接続を追加。
 
 ## 実装済みで未検証
 

@@ -2,7 +2,7 @@
 
 Web Serial, 115200 8N1. Byte values below are decimal unless prefixed with 0x. Multibyte fields are little-endian. Numbers on the radio link use the stock MakeCode radio library.
 
-The host begins a session with four bytes [255,1,1,0]. The board stops previous outputs and replies on channel 0 with [2,2,1,66,50,83,3,1]. The final two bytes identify B2SV3 and protocol 1. A session begins in group 1 at power 6. Host commands and board replies use [255,op,1,channel,length,payload…,checksum]. The checksum is the sum of all preceding bytes modulo 255. Host op 16 uses channel 0 and a payload of 1 to 20 bytes beginning with a command ID. Board op 1 carries readings and op 33 carries notifications.
+The host begins a session with four bytes [255,1,1,0]. The board stops previous outputs and replies on channel 0 with [2,2,1,66,50,83,3,1,1,0,1]. The final five bytes after B2S identify V3, protocol 1 and version 1.0.1. A session begins in group 1 at power 6. Host commands and board replies use [255,op,1,channel,length,payload…,checksum]. The checksum is the sum of all preceding bytes modulo 255. Host op 16 uses channel 0 and a payload of 1 to 20 bytes beginning with a command ID. Board op 1 carries readings and op 33 carries notifications.
 
 | Command | Data after ID |
 |---|---|

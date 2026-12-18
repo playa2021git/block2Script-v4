@@ -92,6 +92,12 @@ test('simulator isolates output and new physical sessions require fresh state an
     const old = [{}];
     device.sendCommandSet(old);
     assert.equal(writes.length,1);
+    runtime.emit('PROJECT_STOP_ALL');
+    device.sendCommand(old[0]);
+    device.sendCommandSet([{}]);
+    runtime.emit('PROJECT_START');
+    device.sendCommandSet(old);
+    assert.equal(writes.length,1);
     const before = stops;
     device.disconnect();
     board.poll();

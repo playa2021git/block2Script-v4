@@ -1,4 +1,4 @@
-import {loadStandard,simulator} from './pair.js';
+import {loadStandard,simulator,extraInputs} from './pair.js';
 import {classroom} from './radio.js';
 import {installUSB} from './usb.js';
 import {attachMore} from './more.js';
@@ -25,7 +25,7 @@ export function setupLayouts(native) {
       <dialog id="connection"><h2>micro:bit の接続先</h2>
       <p>切り替えると実行を停止します。実機同期後、A・Bボタンのイベントは旗を押さずに出力できます。その他は緑の旗で開始してください。</p>
       <p id="usb-message" role="status">通信できる USB ケーブルで micro:bit V2 をつなぎます。</p>
-      <p><a href="${import.meta.env.BASE_URL}firmware/B2SV3.hex" download>先生用・共通 HEX 1.0.0 をダウンロード</a></p>
+      <p><a href="${import.meta.env.BASE_URL}firmware/B2SV3.hex" download>先生用・共通 HEX 1.0.1 をダウンロード</a></p>
       <button id="simulate">仮想のみ</button> <button id="connect">USB 接続</button>
       <button id="choose-usb">機器を選び直す</button>
       <button id="disconnect">切断</button><form method="dialog"><button>閉じる</button></form></dialog>`;
@@ -38,9 +38,9 @@ export function setupLayouts(native) {
       <button id="signal"></button>
       <div class="pcb" tabindex="0" role="group" aria-label="基板をドラッグまたは矢印キーで傾ける">
         <span class="touch-pad" role="button" tabindex="0" aria-label="ロゴ"></span>
-        <div class="components" aria-hidden="true">
+        <div class="components">
           <span class="usb"></span><span class="mic"></span>
-          <div class="pins">${['0','1','2','3V','GND'].map(pin=>'<b>'+pin+'</b>').join('')}</div>
+          <div class="pins">${['0','1','2','3V','GND'].map(pin=>Number(pin)<3?'<b data-touch="P'+pin+'" tabindex="0" role="button" aria-label="P'+pin+' タッチ">'+pin+'</b>':'<b>'+pin+'</b>').join('')}</div>
         </div>
         <button>A</button><div id="leds">${'<span><i></i></span>'.repeat(25)}</div><button>B</button></div>
       <section id="accessory" hidden>
@@ -109,7 +109,7 @@ export function setupLayouts(native) {
         label.innerHTML = 'P'+pin+' <select id="part'+pin+'"></select>';
         $('#parts').append(label);
         const select = label.querySelector('select');
-        const choices = {auto:'自動（サーボ）',servo:'サーボ SG90',pir:'人感センサー'};
+        const choices = {auto:'自動（LED・サーボ）',led:'LED ランプ',servo:'サーボ SG90',pir:'人感センサー'};
         if (pin !== 8) choices.soil = '土壌水分';
         if (pin === 0) choices.distance = '超音波距離 P0＋P1';
         if (pin === 1) choices.echo = 'Echo（P0と使用中）';
@@ -129,7 +129,7 @@ export function setupLayouts(native) {
         const pir = item.querySelector('.pir');
         pir.onclick = ()=>{
             const port = board.ports[pin];
-            if (board.mode === 'virtual' && port?.part === 'pir') port.motion = !port.motion;
+            if (board.mode === 'virtual' && port?.part === 'pir') board.setInput(pin,Number(!port.motion));
         };
         const adjust = document.createElement('div');
         adjust.innerHTML = '<label><output></output><input type="range"></label>';
@@ -146,10 +146,12 @@ export function setupLayouts(native) {
     $('#scaleToggle').onchange = event=>board.mountScale(event.target.checked);
     $('#mass').oninput = event=>board.weigh(event.target.valueAsNumber);
     $('#tare').onclick = ()=>board.weigh(board.scale.mass,true);
+    const refreshExtra=extraInputs($('#accessory'),()=>board);
     let connections;
     function renderPorts(virtual) {
         $('#accessory').hidden = !virtual;
         if (!virtual) return;
+        refreshExtra();
         const {shield,scale,ports} = board;
         $('#shieldToggle').checked = shield;
         $('#shield').hidden = !shield;
@@ -183,10 +185,10 @@ export function setupLayouts(native) {
                 if (slider.previousSibling.value !== text) slider.previousSibling.value = text;
             }
             if (port && select.value !== part) select.value = part;
-            item.hidden = !port || part === 'none' || part === 'echo' || (part === 'auto' && angle === null);
+            item.hidden = !port || part === 'none' || part === 'echo' || (part === 'auto' && angle === null && !port.driven);
             if (item.hidden) continue;
             active.push(pin);
-            const servo = part === 'servo' || part === 'auto';
+            const servo = part === 'servo' || (part === 'auto' && angle !== null);
             item.querySelector('.servo').hidden = !servo;
             pir.hidden = part !== 'pir';
             const module = item.querySelector('.module');
@@ -204,12 +206,13 @@ export function setupLayouts(native) {
                     pir.querySelector('b').textContent = motion ? '人あり' : '人なし';
                 }
             } else {
-                const text = {soil:value,distance:value+'cm',pump:level?'ON':'OFF',vibrator:level+'%'}[part];
+                const text = {auto:level+'%',led:level+'%',soil:value,distance:value+'cm',pump:level?'ON':'OFF',vibrator:level+'%'}[part];
                 if (module.dataset.kind !== part) {
                     module.dataset.kind = part;
-                    module.querySelector('span').title = {soil:'土壌水分',distance:'距離',pump:'ポンプ',vibrator:'振動'}[part];
+                    module.querySelector('span').title = {auto:'LED ランプ',led:'LED ランプ',soil:'土壌水分',distance:'距離',pump:'ポンプ',vibrator:'振動'}[part];
                 }
                 module.classList.toggle('running',!!level);
+                module.style.setProperty('--level',level/100);
                 module.style.setProperty('--speed',(0.35-level*0.003)+'s');
                 const output = module.querySelector('output');
                 if (output.value !== String(text)) output.value = text;
@@ -336,7 +339,8 @@ export function setupLayouts(native) {
     }
     const pcb = dock.querySelector('.pcb');
     const logo = pcb.querySelector('.touch-pad');
-    const buttons = [...pcb.querySelectorAll('button'), logo];
+    const contacts=[...pcb.querySelectorAll('[data-touch]')];
+    const buttons = [...pcb.querySelectorAll('button'), logo,...contacts];
     let drag;
     // Track actual pointer travel even when the displayed tilt has reached its limit.
     function shakeAxis(start, distance) {
@@ -366,7 +370,7 @@ export function setupLayouts(native) {
             `perspective(850px) rotateX(${pitch/2}deg) rotateY(${roll/2}deg)` : '';
     }
     pcb.onpointerdown = e=>{
-        if (board.mode !== 'virtual' || drag || e.target.closest('button,.touch-pad')) return;
+        if (board.mode !== 'virtual' || drag || e.target.closest('button,.touch-pad,[data-touch]')) return;
         drag = {id:e.pointerId,x:e.clientX,y:e.clientY};
         trackShake(e);
         pcb.setPointerCapture(e.pointerId);
@@ -401,7 +405,7 @@ export function setupLayouts(native) {
     inputs[0].oninput = e=>board.light = +e.target.value;
     inputs[1].oninput = e=>board.temperature = +e.target.value;
     buttons.forEach(button=>{
-        const press = down=>board.press(button===logo?'LOGO':button.textContent,down);
+        const press = down=>board.press(button.dataset.touch || (button===logo?'LOGO':button.textContent),down);
         button.onpointerdown = e=>{button.setPointerCapture(e.pointerId);press(true);};
         button.onlostpointercapture = button.onblur = ()=>press(false);
         button.onkeydown = e=>{if ([' ','Enter'].includes(e.key)) {e.preventDefault();press(true);}};
@@ -471,6 +475,11 @@ export function setupLayouts(native) {
         pcb.tabIndex = logo.tabIndex = virtual ? 0 : -1;
         logo.setAttribute('aria-disabled',String(!virtual));
         buttons.forEach(button=>{
+            if (button.dataset.touch) {
+                button.tabIndex=virtual?0:-1;
+                button.classList.toggle('pressed',board.pressed.has(button.dataset.touch));
+                return;
+            }
             button.disabled = !virtual;
             button.classList.toggle('pressed',button===logo ? device.isTouched('LOGO') : device.isButtonPressed(button.textContent));
         });

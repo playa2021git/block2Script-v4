@@ -49,4 +49,42 @@ class Scale {
     connected() { return this.runtime.b2s.scaleConnected(); }
     tare() { return this.runtime.b2s.tare(); }
 }
-module.exports = {Radio,Scale};
+// Legacy Scratch microbit_* opcodes use the same V3 device as Microbit More.
+// Keep the stock block definitions, menus, LED encoding and timing in the VM.
+class ScratchMicroBit {
+    constructor(runtime) {
+        this.runtime=runtime;
+        this.ledMatrixState=new Uint8Array(5);
+        this.events={};
+        this.pulses={};
+    }
+    get device() { return this.runtime.peripheralExtensions.microbitMore; }
+    get buttonA() { return Number(this.device.isButtonPressed('A')); }
+    get buttonB() { return Number(this.device.isButtonPressed('B')); }
+    get tiltX() { return this.device.readRoll()*10; }
+    get tiltY() { return this.device.readPitch()*10; }
+    get gestureState() {
+        // The old extension exposes three bits. Keep a pulse visible to all
+        // hats in one VM step, including duplicate hats across sprites.
+        const step=this.runtime.currentMSecs;
+        let bits=0;
+        for(const name of ['SHAKE','FREEFALL','G3','G6','G8','TILT_RIGHT','TILT_LEFT','TILT_UP','TILT_DOWN']) {
+            const time=this.device.getGestureEventTimestamp(name);
+            if(time && this.events[name]!==time) this.pulses[name]=step;
+            this.events[name]=time;
+            if(time && this.pulses[name]===step) bits|=name==='SHAKE'?5:name.startsWith('TILT')?4:6;
+        }
+        return bits;
+    }
+    _checkPinState(pin) {
+        if(this.device.isConnected() && !this.device.isPinTouchMode(pin) && !this.device.bleBusy) {
+            this.device.configTouchPin(pin);
+        }
+        return this.device.isTouched('P'+pin);
+    }
+    displayMatrix(rows) {
+        this.device.displayPixels(Array.from(rows,row=>Array.from({length:5},(_,i)=>row&(1<<i)?255:0)));
+    }
+    displayText(text) { this.device.displayText(text,120); }
+}
+module.exports = {Radio,Scale,ScratchMicroBit};

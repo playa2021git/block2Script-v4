@@ -26,7 +26,7 @@ export function boardModel(source) {
     };
     function transmit(type,...args) {
         hw.sent=[type,...args];
-        if(hw.other && hw.group===hw.other.group) hw.other[type](...args);
+        hw.transmit?.(type,args);
     }
     const radio={
         setGroup(n){hw.group=n},setTransmitPower(n){hw.power=n},setTransmitSerialNumber(){},
@@ -35,13 +35,13 @@ export function boardModel(source) {
         sendNumber(n){transmit('number',n)},sendString(s){transmit('string',s)},sendValue(k,n){transmit('value',k,n)}
     };
     const input={runningTime:()=>Math.floor(performance.now()),buttonIsPressed:key=>down[key],lightLevel:()=>51,
-        pinIsPressed:()=>false,temperature:()=>22,logoIsPressed:()=>false,rotation:()=>0,acceleration:()=>0,
+        pinIsPressed:key=>!!down[key],temperature:()=>22,logoIsPressed:()=>!!down[121],rotation:()=>0,acceleration:()=>0,
         onGesture(id,fn){events['g'+id]=fn},soundLevel:()=>31,magneticForce:()=>0,compassHeading:()=>93};
     const pins={
         createBuffer:n=>new Bytes(n),createBufferFromArray:arr=>new Bytes(arr),
         digitalReadPin:()=>0,analogReadPin:()=>512,digitalWritePin:(p,v)=>levels[p]=v,
         analogWritePin:(p,v)=>levels[p]=v,servoSetPulse:(p,v)=>levels[p]=v,
-        setPull(){},setEvents(){},analogPitch(){},pulseDuration:()=>150,
+        setAudioPinEnabled(on){hw.audioPin=on},setPull(){},setEvents(){},analogPitch(){},pulseDuration:()=>150,
         i2cWriteBuffer(addr,b,repeat) {
             if(!hw.scale || addr!==38) return -1;
             if(b[0]===80 && b[1]===1 && !repeat) hw.zero=hw.load;
@@ -52,7 +52,7 @@ export function boardModel(source) {
     };
     const api={serial,radio,input,pins,NumberFormat:fmt,Rotation:{Pitch:0,Roll:1},Button:{A:1,B:2},
         PinEventType:{},PinPullMode:{},RadioPacketProperty:{SignalStrength:2},
-        music:{ringTone(n){hw.tone=n},setVolume(){},stopAllSounds(){hw.tone=0}},
+        music:{setBuiltInSpeakerEnabled(on){hw.speaker=on},ringTone(n){hw.tone=n},setVolume(){},stopAllSounds(){hw.tone=0}},
         led:{stopAnimation(){},plot(){},plotBrightness(x,y,n){pixel[y*5+x]=n}},
         basic:{forever(fn){fibers.push(fn)},clearScreen(){pixel.fill(0)},showString(s){hw.letter=s}},
         control:{createBufferFromUTF8:s=>new TextEncoder().encode(s),onEvent(p,e,fn){events[p+'-'+e]=fn}}};

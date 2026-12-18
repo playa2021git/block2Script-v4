@@ -237,3 +237,22 @@ body[data-view="8"] #panel {flex:1;min-width:0;max-width:none}
 .radio-view:is([data-view="1"],[data-view="3"]) #panel {width:31vw!important}
 @media (max-width:1420px){header{gap:5px;padding:0 6px}header .actions{gap:3px}header button,#views button{padding:5px;font-size:12px}#independent{display:none}}
 @media (max-width:1120px){header .actions{overflow-x:auto;white-space:nowrap}#views{flex-shrink:0}header{overflow:hidden}}
+
+/* Selectable contacts and the external LED share the same virtual pin state. */
+.pcb[tabindex="0"] [data-touch] {pointer-events:auto;cursor:pointer;touch-action:none}
+[data-touch]:is(:hover,:focus-visible,.pressed)::before {background:#3cb9d8;box-shadow:0 0 6px #91f4ff}
+.module:is([data-kind=led],[data-kind=auto]) span {
+    border-radius:50% 50% 12% 12%;
+    background:radial-gradient(circle at 34% 22%,#ffecdc,transparent 24%),#650e19;
+    box-shadow:inset 0 -5px #3f1626,0 5px 0 -3px #e4c78a;
+}
+.module:is([data-kind=led],[data-kind=auto]).running span {
+    background:radial-gradient(circle,#fff3a9,#ff5132 50%,#dc152c);
+    opacity:calc(.25 + .75 * var(--level));
+    box-shadow:0 0 calc(22px * var(--level)) #ff6138;
+}
+#board .extra-inputs {margin:12px 0;padding:9px 2px;border-top:1px solid #46546c}
+.extra-inputs summary {cursor:pointer}
+.extra-inputs small,.extra-inputs output {display:block;margin:8px 0}
+.extra-inputs output {color:#81e8da}
+#peer {margin-bottom:12px}

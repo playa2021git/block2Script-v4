@@ -1,5 +1,5 @@
 // Web Serial adapter for the pinned Microbit More device. No port opens on load.
-const signature = [2,2,1,66,50,83,3,1];
+const signature = [2,2,1,66,50,83,3,1,1,0,1];
 const checksum = bytes => bytes.reduce((s,x)=>s+x,0)%255;
 const channel = uuid => parseInt(uuid.slice(6,8),16);
 const encode = bytes => btoa(String.fromCharCode(...bytes));
@@ -94,7 +94,7 @@ class Link {
                 this.command([240]);
             },250);
             this.device._onConnect();
-            this.report('専用 HEX 1.0 を確認。基板のデータを待っています。');
+            this.report('専用 HEX 1.0.1 を確認。基板のデータを待っています。');
             return;
         }
         if(!this.isConnected()) return;

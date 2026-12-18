@@ -1,14 +1,14 @@
-# B2SV3 共通ファームウェア 1.0.0
+# B2SV3 共通ファームウェア 1.0.1
 
 micro:bit V2 を USB で接続し [B2SV3.hex](B2SV3.hex) を MICROBIT ドライブにコピーします。元のプログラムは上書きされます。全員が同じファイルを使い、作品はブラウザーで実行します。[接続と試験手順](../docs/V3_HARDWARE.md) も確認してください。
 
 ## 再ビルド
 
-リポジトリのルートで以下を実行します。Node.js 22.24.0、npm 10 で確認。初回は npm と PXT のコンパイル済みランタイムの取得にネットワークが必要です。
+リポジトリのルートで以下を実行します。Node.js 24、npm 11 を推奨します。22.24.0 と npm 10 でも同一の HEX を確認しました。初回は npm と PXT のコンパイル済みランタイムの取得にネットワークが必要です。
 
 ~~~sh
 cd firmware
-npm ci --ignore-scripts --no-audit
+npm ci --legacy-peer-deps --ignore-scripts --no-audit
 npm run build
 ~~~
 
@@ -16,3 +16,7 @@ pxt-microbit 9.1.3 と固定した推移依存を使用。build.mjs は install 
 
 - [ファームウェアソース](main.ts) と [USB 仕様](PROTOCOL.md)
 - [MakeCode のライセンス](MakeCode-LICENSE.txt)、[Mini Scales のライセンス](MiniScales-LICENSE.txt)、[第三者表記](../THIRD_PARTY_NOTICES.md)
+
+1.0.1 は内蔵スピーカーを有効にし、音声のエッジ端子への出力を無効にしています。1.0.0 の試験版からは一度だけ再転送してください。1.0.1 の SHA-256 は `16c0c542c081bce5e07f94ebb82ae6a9989f449a71b1c201c796982f12ff5bf3` です。
+
+[CODAL](CODAL-LICENSE.txt) と [nRF5](nRF5-LICENCE.txt) の表示も保持してください。HEX は Nordic 製 IC 搭載の micro:bit V2 用です。

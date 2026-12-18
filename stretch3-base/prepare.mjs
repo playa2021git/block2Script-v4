@@ -90,6 +90,28 @@ builtinExtensions.b2sradio = () => require('../extensions/classroom').Radio;
 builtinExtensions.b2sscale = () => require('../extensions/classroom').Scale;
 class ExtensionManager {`));
 await patch('node_modules/scratch-vm/src/extensions/microbitMore/microbitMore.mjs','showStatusButton: false',text=>text.replace('showStatusButton: true','showStatusButton: false').replace('data.slice(8, 20)','data.slice(8, 19)'));
+// Keep old Scratch microbit_* projects on the V3 transport too.
+await patch('node_modules/scratch-vm/src/extensions/scratch3_microbit/index.js','../classroom',text=>{
+ const old='new MicroBit(this.runtime, Scratch3MicroBitBlocks.EXTENSION_ID)';
+ if(!text.includes(old)) throw Error('Unexpected Scratch micro:bit peripheral');
+ return text.replace(old,"new (require('../classroom').ScratchMicroBit)(this.runtime)")
+     .replace('showStatusButton: true','showStatusButton: false');
+});
+await patch('src/lib/libraries/extensions/index.jsx', '// V3 microbit USB',text=>
+ text.replace(/extensionId: 'microbit',[\s\S]*?launchPeripheralConnectionFlow: true,/,entry=>
+    entry.replace('bluetoothRequired: true','bluetoothRequired: false')
+        .replace('internetConnectionRequired: true','internetConnectionRequired: false')
+        .replace('launchPeripheralConnectionFlow: true,','launchPeripheralConnectionFlow: false, // V3 microbit USB')));
+// A timeout one VM step in the future can consume a USB input which arrived
+// after hat evaluation, before any hat has seen it. Snapshot at the end of
+// the current JS turn, once all synchronous hats have seen the same frame.
+await patch('node_modules/scratch-vm/src/extensions/microbitMore/microbitMore.mjs',
+ 'updateLastButtonEventTimer = Promise.resolve()',text=>{
+    const timers=/this\.updateLast(?:ButtonEvent|GestureEvent|PinEvent|Data)Timer = setTimeout\(function \(\) \{[^}]+\}, this\.runtime\.currentStepTime\);/g;
+    if(text.match(timers)?.length!==4) throw Error('Unexpected Microbit More event handlers');
+    return text.replace(timers,code=>code.replace('setTimeout(', 'Promise.resolve().then(')
+        .replace('}, this.runtime.currentStepTime);','});'));
+ });
 await patch('src/lib/libraries/extensions/microbitMore/index.jsx','bluetoothRequired: false',text=>text.replace('bluetoothRequired: true','bluetoothRequired: false').replace('launchPeripheralConnectionFlow: true','launchPeripheralConnectionFlow: false'));
 const bridge=`// Explicit Block2Script connection to Stretch3's own VM and workspace.\nlet store, controller;\nconst supported={speech2scratch:{name:'Speech2Scratch',camera:false,microphone:true},cameraselector:{name:'Camera Selector',camera:true},tm2scratch:{name:'TM2Scratch',camera:true},ml2scratch:{name:'ML2Scratch',camera:true},posenet2scratch:{name:'PoseNet2Scratch',camera:true},microbitMore:{name:'micro:bit More',camera:false}};\nfunction publish(){\n if(!store||!controller)return;\n const vm=store.getState().scratchGui.vm;\n window.scratchNative={state:{store},vm,getController:()=>controller,stretch:{supported,load:id=>{if(!supported[id])return Promise.reject(new Error('未対応の拡張です'));return vm.extensionManager.loadExtensionURL(id);},startCamera:async()=>{await vm.runtime.ioDevices.video.enableVideo();if(!vm.runtime.ioDevices.video.provider?.video?.srcObject&&!vm.runtime.ioDevices.video.provider?._video?.srcObject)throw new Error('カメラの許可を確認してください');}}};\n window.parent.postMessage({type:'scratch-native-ready'},window.location.origin);\n}\nexport function connectStore(value){store=value;publish();}\nexport function connectBlocks(value){controller=value;publish();}\nexport function disconnectBlocks(value){if(controller===value)controller=null;}\n`;
 await writeFile(resolve(gui,'src/lib/block2script-bridge.js'),publicBuild?bridge.replace("cameraselector:{name:'Camera Selector',camera:true},",''):bridge);

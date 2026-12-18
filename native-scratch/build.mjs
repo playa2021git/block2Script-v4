@@ -8,7 +8,7 @@ const editor=publicBuild?resolve('.public-build/editor'):resolve(gui,'build');
 if(publicBuild)process.env.VITE_PUBLIC_BUILD='1';
 await access(resolve(editor,'index.html'));
 await build({plugins:publicBuild?[{name:'compiled-license-modules',async generateBundle(){await writeFile('.public-build/panel-modules.json',JSON.stringify([...this.getModuleIds()]));}}]:[],configFile:false,publicDir:publicBuild?false:'public',base:publicBuild?(process.env.BLOCK2SCRIPT_BASE||'/block2script-v3/'):'/',build:{outDir:out}});
-await cp(editor,resolve(out,'stretch3-dist'),{recursive:true,filter:path=>!path.endsWith('.map')});
+await cp(editor,resolve(out,'stretch3-dist'),{recursive:true,filter:path=>!path.endsWith('.map') && !path.endsWith('.hex')});
 await mkdir(out+'/licenses',{recursive:true});
 for(const [file,label] of [['LICENSE','SCRATCH-GUI-LICENSE.txt'],['node_modules/scratch-vm/LICENSE','SCRATCH-VM-LICENSE.txt'],['node_modules/scratch-blocks/LICENSE','SCRATCH-BLOCKS-LICENSE.txt']])await cp(resolve(gui,file),resolve(out+'/licenses',label));
 await cp('LICENSE',out+'/licenses/BLOCK2SCRIPT-LICENSE.txt');
@@ -35,5 +35,5 @@ if(publicBuild){
 }
 for(const file of ['usb.js','pair.js','radio.js','classroom.cjs'])await cp('native-scratch/'+file,out+'/source/'+file);
 await mkdir(out+'/firmware',{recursive:true});
-for(const file of ['B2SV3.hex','main.ts','pxt.json','MiniScales-LICENSE.txt','MakeCode-LICENSE.txt'])await cp('firmware/'+file,out+'/firmware/'+file);
+for(const file of ['B2SV3.hex','main.ts','pxt.json','MiniScales-LICENSE.txt','MakeCode-LICENSE.txt','CODAL-LICENSE.txt','nRF5-LICENCE.txt','PROTOCOL.md'])await cp('firmware/'+file,out+'/firmware/'+file);
 await cp('examples',out+'/examples',{recursive:true});

@@ -1,4 +1,4 @@
-// B2SV3 1.0.0 — MakeCode micro:bit V2. No user programs stored on the board.
+// B2SV3 1.0.1 — MakeCode micro:bit V2. No user programs stored on the board.
 // USB packet layout and Microbit More command IDs are documented in PROTOCOL.md.
 let live = false
 let lastHeartbeat = 0
@@ -347,8 +347,8 @@ function beginSession() {
     degrees=0
     for(let p of pinList) if(pulseMode[p]) setMode(p,0)
     previousButtons=buttons()
-    let hello=frame(1,0,8)
-    hello.write(5,pins.createBufferFromArray([2,2,1,66,50,83,3,1]))
+    let hello=frame(1,0,11)
+    hello.write(5,pins.createBufferFromArray([2,2,1,66,50,83,3,1,1,0,1]))
     send(hello)
     lastHeartbeat=input.runningTime()
     live=true
@@ -376,6 +376,9 @@ function acceptByte(v: number) {
     }
 }
 
+// Reserve the edge connector for the student's circuits. Audio uses the V2 speaker.
+music.setBuiltInSpeakerEnabled(true)
+pins.setAudioPinEnabled(false)
 serial.redirectToUSB()
 serial.setRxBufferSize(192)
 radio.setGroup(group)

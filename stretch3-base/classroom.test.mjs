@@ -24,7 +24,7 @@ const apply=async()=>{
 };
 const save=async name=>{
     const bytes=Buffer.from(await evaluate(async()=>Array.from(new Uint8Array(await (await vm.saveProjectSb3()).arrayBuffer()))));
-    if(process.env.WRITE_EXAMPLES && name) await writeFile('examples/'+name+'.sb3',bytes);
+    if(name && [name,"1"].includes(process.env.WRITE_EXAMPLES)) await writeFile('examples/'+name+'.sb3',bytes);
     return bytes.toString('base64');
 };
 const load=async data=>evaluate(async encoded=>{
@@ -53,6 +53,21 @@ try {
     const spec=JSON.parse(await readFile(await (await download).path(),'utf8'));
     if(await page.locator('#close-help').isVisible()) await page.click('#close-help');
     assert.ok(JSON.stringify(spec).includes('b2sradio_sendValue') && JSON.stringify(spec).includes('b2sscale_tare'));
+    // A real workspace block must toggle the second board on delete, undo and redo.
+    await evaluate(()=>{
+        window.ws=document.querySelector('#scratch-frame').contentWindow.scratchNative.getController().workspace;
+        ws.clearUndo();
+        const block=ws.newBlock('b2sradio_whenNumber');
+        block.initSvg();
+        block.render();
+    });
+    await wait(()=>document.querySelector('#peer'));
+    await evaluate(()=>ws.getAllBlocks(false).find(b=>b.type==='b2sradio_whenNumber').dispose(false));
+    await wait(()=>!document.querySelector('#peer'));
+    await evaluate(()=>ws.undo(false));
+    await wait(()=>document.querySelector('#peer'));
+    await evaluate(()=>ws.undo(true));
+    await wait(()=>!document.querySelector('#peer'));
     await edit('// scratch.b2sradio_sendNumber({VALUE:42})');
     await page.waitForTimeout(600);
     assert.equal(await page.locator('#peer').count(),0);
@@ -105,6 +120,47 @@ try {
     await page.locator('#mass').fill('605');
     await wait(()=>said.at(-1)==='65 g');
     await page.click('#halt');
+    await load(blank);
+    await wait(()=>document.querySelector('#target').textContent.includes('0 ブロック'));
+    await edit(await readFile('examples/io.b2s','utf8'));
+    await apply();
+    await save('io');
+    assert.deepEqual(await evaluate(()=>JSON.parse(vm.toJSON()).extensions),['microbitMore']);
+    await page.click('#run');
+    await page.locator('#board > .pcb button').last().click();
+    await wait(()=>document.querySelector('#port0 .module output')?.value==='100%');
+    await page.locator('#board > .pcb button').first().click();
+    await wait(()=>document.querySelector('#port0 .module output')?.value==='0%');
+    await page.locator('#board > .pcb .touch-pad').click();
+    await wait(()=>first.board.tone.includes('440'));
+    await wait(()=>!first.board.tone);
+    await page.click('#halt');
+    await page.locator('#board > .pcb [data-touch="P1"]').click();
+    assert.ok(await evaluate(()=>vm.runtime.peripheralExtensions.microbitMore.getButtonEventTimestamp('P1','CLICK')));
+    await evaluate(async()=>{
+        const d=vm.runtime.peripheralExtensions.microbitMore;
+        await d.setPullMode(13,2);
+        await d.listenPinEventType(13,1);
+    });
+    await page.click('#accessory .extra-inputs summary');
+    await page.selectOption('#accessory .pin','13');
+    await wait(()=>document.querySelector('#accessory .extra-inputs output').value.includes('HIGH'));
+    await page.selectOption('#accessory .input','0');
+    assert.ok(await evaluate(()=>vm.runtime.peripheralExtensions.microbitMore.getPinEventValue(13,3)>0));
+    await page.selectOption('#accessory .gesture','FREEFALL');
+    await page.click('#accessory .extra-inputs button');
+    assert.ok(await evaluate(()=>vm.runtime.peripheralExtensions.microbitMore.getGestureEventTimestamp('FREEFALL')));
+    // The separate original Scratch extension keeps its opcodes, sharing V3 I/O.
+    assert.equal(await evaluate(()=>{
+        vm.extensionManager.loadExtensionIdSync('microbit');
+        first.board.press('B',true);
+        return vm.runtime._primitives.microbit_isButtonPressed({BTN:'B'});
+    }),true);
+    await evaluate(async()=>{
+        first.board.press('B',false);
+        await vm.runtime._primitives.microbit_displaySymbol({MATRIX:'1'.repeat(25)});
+    });
+    await wait(()=>document.querySelectorAll('#leds i[style*="opacity: 1"]').length===25);
     const legacy=await readFile('tests/fixtures/stretch-three.sb3');
     await load(legacy.toString('base64'));
     assert.ok(!JSON.parse(await evaluate(()=>vm.toJSON())).extensions.some(id=>id.startsWith('b2s')));

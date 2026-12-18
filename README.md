@@ -1,12 +1,14 @@
 # Block2Script V3
 
-[B2SV3 を開く](https://playa2021git.github.io/block2script-v3/)　[共通 HEX](firmware/B2SV3.hex)　[無線作品](examples/radio.sb3)　[重量作品](examples/scale.sb3)　[開発状況](V3_STATUS.md)
+[B2SV3 を開く](https://playa2021git.github.io/block2script-v3/)　[共通 HEX](firmware/B2SV3.hex)　[LED と音](examples/io.sb3)　[無線作品](examples/radio.sb3)　[重量作品](examples/scale.sb3)　[開発状況](V3_STATUS.md)
 
 [Block2Script V2](https://github.com/playa2021git/block2script-v2/tree/ca327db) を継承した中学校技術科向けの実機試験版です。安全が確認できるまで、モータ・ポンプなどの負荷は取り外して試してください。
 
 ## まずは仮想基板で
 
 「ファイル」から無線作品を読み込み、緑の旗を押します。仮想基板1の A ボタンを押すと、2 にハートが出ます。2 の A で 1 に返信できます。番号が違う場合は届きません。無線ブロックを置いたときや、有効な Script の下書きでも2台が開きます。下書きは反映するまで実行しません。各基板は独立した VM で同じ作品を実行します。
+
+LED と音の作品は画面⑤で緑の旗を押し、B で P0 のランプが点灯し、A で消灯することを確認します。金色のロゴを押すと短く音が鳴ります。
 
 重量作品は画面⑧で「重量センサ」を選択し、荷重を動かします。A で風袋引きします。未接続のときに重さを尋ねると 0 を返すため、接続判定も使ってください。
 
