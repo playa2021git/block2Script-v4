@@ -122,6 +122,12 @@ try {
     await page.click('#halt');
     await load(blank);
     await wait(()=>document.querySelector('#target').textContent.includes('0 ブロック'));
+    await edit(await readFile('examples/outputs.b2s','utf8'));
+    await apply();
+    await save('outputs');
+    assert.deepEqual(await evaluate(()=>JSON.parse(vm.toJSON()).extensions),['microbitMore']);
+    await load(blank);
+    await wait(()=>document.querySelector('#target').textContent.includes('0 ブロック'));
     await edit(await readFile('examples/io.b2s','utf8'));
     await apply();
     await save('io');

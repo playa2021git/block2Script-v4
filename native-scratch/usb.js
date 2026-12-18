@@ -1,5 +1,6 @@
 // Web Serial adapter for the pinned Microbit More device. No port opens on load.
-const signature = [2,2,1,66,50,83,3,1,1,0,1];
+const signature = [2,2,1,66,50,83,3,1,1,0,2];
+export const firmwareVersion = signature.slice(-3).join('.');
 const checksum = bytes => bytes.reduce((s,x)=>s+x,0)%255;
 const channel = uuid => parseInt(uuid.slice(6,8),16);
 const encode = bytes => btoa(String.fromCharCode(...bytes));
@@ -27,17 +28,27 @@ export class Decoder {
     }
 }
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const mismatch='ファームウェアを確認してください。micro:bit V2 に B2SV3.hex を書き込んでから再接続します。';
+const mismatch='ファームウェアを確認してください。micro:bit V2 に B2SV3.hex（'+firmwareVersion+'）を書き込んでから再接続します。';
 const unplug='USB 接続が切れました。ケーブルを確かめて再接続してください。';
+// A matrix counts as one instruction when its second packet is sent.
+const outputIds = [33,34,64,65,67,96,97];
+function describeOutput([id,detail,lo,hi]) {
+    const value=lo+256*hi;
+    if(id===33 || id===34) return 'P'+detail+' '+value+'%';
+    if(id===65) return '文字 '+value+'字';
+    if(id===64 || id===67) return '画面 '+value+'点';
+    return value ? '音 '+value+' Hz（'+Math.round(detail*100/255)+'%）' : '音を停止';
+}
 class Link {
     values=new Map();
     listeners=new Map();
     pending=new Map();
     decoder=new Decoder();
-    constructor(device,report,receive) {
+    constructor(device,report,receive,output) {
         this.device=device;
         this.report=report;
         this.receive=receive;
+        this.output=output;
     }
     isConnected() { return this.verified && !this.closed; }
     async open(forceChoice) {
@@ -87,6 +98,7 @@ class Link {
             if(!signature.every((v,i)=>bytes[i]===v)) return this.fail(mismatch);
             if(this.verified) return;
             this.verified=true;
+            this.output('reset');
             this.values.set(0,bytes);
             this.lastState=performance.now();
             this.timer=setInterval(()=>{
@@ -94,7 +106,7 @@ class Link {
                 this.command([240]);
             },250);
             this.device._onConnect();
-            this.report('専用 HEX 1.0.1 を確認。基板のデータを待っています。');
+            this.report('専用 HEX '+firmwareVersion+' を確認。基板のデータを待っています。');
             return;
         }
         if(!this.isConnected()) return;
@@ -104,6 +116,7 @@ class Link {
         } else if(ch===2 && bytes.length===18) this.values.set(ch,bytes);
         else if(ch>=32 && ch<=34 && bytes.length===2) this.pending.get(ch)?.({message:encode(bytes)});
         else if(ch===49 || ch===50) this.receive(ch,bytes);
+        else if(ch===51 && bytes.length===4 && outputIds.includes(bytes[0])) this.output('reply',describeOutput(bytes));
         else if(bytes.length===20) this.listeners.get(ch)?.(encode(bytes));
     }
     startNotifications(_,id,fn) { this.listeners.set(channel(id),fn); return Promise.resolve(); }
@@ -124,7 +137,10 @@ class Link {
     }
     async command(data) {
         if(!this.isConnected()) return;
-        try { await this.writer.write(packet(data)); } catch { this.fail(unplug); }
+        try {
+            await this.writer.write(packet(data));
+            if(!this.closed && outputIds.includes(data[0])) this.output('sent');
+        } catch { this.fail(unplug); }
     }
     write(_,id,message) { return this.command(Uint8Array.from(atob(message),c=>c.charCodeAt(0))); }
     handleDisconnectError() { this.fail(unplug); }
@@ -148,12 +164,12 @@ class Link {
     }
 }
 
-export function installUSB(device,vm,report) {
+export function installUSB(device,vm,report,output=()=>{}) {
     let choose=false;
     device.scanSerial=()=>{
         device._ble?.disconnect();
         device.stopUpdater();
-        const link=new Link(device,report,(ch,b)=>vm.runtime.b2s?.receiveUSB(ch,b));
+        const link=new Link(device,report,(ch,b)=>vm.runtime.b2s?.receiveUSB(ch,b),output);
         device._ble=link;
         link.open(choose);
         choose=false;

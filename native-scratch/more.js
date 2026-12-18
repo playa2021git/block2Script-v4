@@ -145,7 +145,8 @@ export function attachMore(vm, device, paint) {
     let toneActive = false;
     // Microbit More audio command IDs (CMD_AUDIO << 5 plus the operation).
     const STOP_TONE = 96, PLAY_TONE = 97;
-    function clearButtonEvents() {
+    function clearInputEvents() {
+        device.gestureEvents = {};
         for (const events of Object.values(device.buttonEvents || {})) {
             for (const key of Object.keys(events)) delete events[key];
         }
@@ -189,11 +190,7 @@ export function attachMore(vm, device, paint) {
         generation++;
         armed = false;
         toneActive = false;
-        clearButtonEvents();
-        if (virtual() || mode === 'virtual') {
-            // Scratch polls timestamps even after a transport change.
-            device.gestureEvents = {};
-        }
+        clearInputEvents();
         signals.clear();
         board.mode = mode;
         vm.runtime.b2s?.reset();
@@ -231,10 +228,11 @@ export function attachMore(vm, device, paint) {
         generation++;
         armed = false;
         toneActive = false;
+        clearInputEvents();
         pending.clear();
     });
     vm.runtime.on('PROJECT_START', () => { armed = fresh(); });
-    vm.runtime.on('PROJECT_LOADED', () => { armed = false; generation++; clearButtonEvents(); });
+    vm.runtime.on('PROJECT_LOADED', () => { armed = false; generation++; clearInputEvents(); });
     const disconnected = device.onDisconnect?.bind(device);
     device.onDisconnect = () => {
         disconnected?.();
@@ -255,14 +253,24 @@ export function attachMore(vm, device, paint) {
         }
         return result;
     };
-    // Scratch evaluates button hats independently of PROJECT_START. Grant only
-    // that thread access, never a clicked stack or an unrelated running script.
-    function allowed(util) {
+    // Scratch polls physical hats even before the green flag. Only direct
+    // A/B events can drive pins then. Logo and shake may use the screen and
+    // speaker, without arming motors on contact or changes of orientation.
+    function allowed(util, displayOrSound=false) {
         if (!fresh()) return false;
         if (armed) return true;
         const thread = util?.thread;
-        return thread && !thread.stackClick &&
-            thread.target.blocks.getBlock(thread.topBlock)?.opcode === 'microbitMore_whenButtonEvent';
+        if (!thread) return false;
+        if (thread.stackClick) {
+            board.onBlockedClick?.();
+            return false;
+        }
+        const hat = thread.target.blocks.getBlock(thread.topBlock);
+        if (hat?.opcode === 'microbitMore_whenButtonEvent') return true;
+        return displayOrSound && (
+            (hat?.opcode === 'microbitMore_whenTouchEvent' && hat.fields?.NAME?.value === 'LOGO') ||
+            (hat?.opcode === 'microbitMore_whenGesture' && hat.fields?.GESTURE?.value === 'SHAKE')
+        );
     }
     device.sendCommandSet = (batch, util) => {
         if (!batches.has(batch)) batches.set(batch,generation);
@@ -271,7 +279,8 @@ export function attachMore(vm, device, paint) {
         const stopping = toneActive && batch.length === 1 && batch[0].id === STOP_TONE;
         // Input hats configure touch as soon as a project loads, before the flag.
         const sensorSetup = batch.length === 1 && [1,2].includes(batch[0].id);
-        if (!allowed(util) && !((stopping || sensorSetup) && fresh())) return Promise.resolve();
+        const displayOrSound = batch.every(({id})=>[64,65,66,67,PLAY_TONE,STOP_TONE].includes(id));
+        if (!allowed(util,displayOrSound) && !((stopping || sensorSetup) && fresh())) return Promise.resolve();
         for (const command of batch) commands.set(command,generation);
         return original.sendCommandSet(batch,util);
     };
@@ -430,14 +439,16 @@ export function attachMore(vm, device, paint) {
     vm.runtime.on('PROJECT_LOADED',stopScroll);
     vm.runtime.on('RUNTIME_DISPOSED',stopScroll);
     device.displayText = (text,delay,util)=>{
-        if (!virtual() && !allowed(util)) return Promise.resolve();
+        if (!virtual() && !allowed(util,true)) return Promise.resolve();
+        // Upstream transmits one byte per character. Avoid NULs and truncated Unicode.
+        text = String(text).replace(/[^ -~]/gu,'?').slice(0,18);
         const result = virtual() ? Promise.resolve() : original.displayText(text,delay,util);
         if (!result) return result; // Busy transport: Scratch retries this command.
         stopScroll();
         // Match the 18-character packet and 10 ms delay units of Microbit More.
         const interval = Math.max(10,Math.min(2550,Math.floor(delay/10)*10));
         const columns = [];
-        for (const ch of text.slice(0,18)) columns.push(...(glyphs[ch] || glyphs['?']),0);
+        for (const ch of text) columns.push(...(glyphs[ch] || glyphs['?']),0);
         const start = performance.now();
         function frame() {
             const elapsed = performance.now()-start;
@@ -457,7 +468,7 @@ export function attachMore(vm, device, paint) {
             paint(matrix.flat());
             return new Promise(resolve => setTimeout(resolve, 30));
         }
-        if (!allowed(util)) return Promise.resolve();
+        if (!allowed(util,true)) return Promise.resolve();
         const result = original.displayPixels(matrix,util);
         if (result) {stopScroll();paint(matrix.flat());}
         return result;

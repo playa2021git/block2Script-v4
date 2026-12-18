@@ -1,8 +1,31 @@
 # 授業前の実機試験
 
-[試験サイト](https://playa2021git.github.io/block2script-v3/)　[共通 HEX 1.0.1](https://playa2021git.github.io/block2script-v3/firmware/B2SV3.hex)　[LED と音](https://playa2021git.github.io/block2script-v3/examples/io.sb3)　[無線作品](https://playa2021git.github.io/block2script-v3/examples/radio.sb3)　[重量作品](https://playa2021git.github.io/block2script-v3/examples/scale.sb3)
+[試験サイト](https://playa2021git.github.io/block2script-v3/)　[共通 HEX 1.0.2](https://playa2021git.github.io/block2script-v3/firmware/B2SV3.hex?v=1.0.2)　[出力確認用作品](https://playa2021git.github.io/block2script-v3/examples/outputs.sb3)　[LED と音](https://playa2021git.github.io/block2script-v3/examples/io.sb3)　[無線作品](https://playa2021git.github.io/block2script-v3/examples/radio.sb3)　[重量作品](https://playa2021git.github.io/block2script-v3/examples/scale.sb3)
 
-## 準備
+## 1.0.2 の再試験は1台でできます
+
+今回は下の表だけを試します。無線と重量の再試験は不要です。
+
+1. Chrome を使える端末、データ対応 USB ケーブル、micro:bit V2 を用意します。電源を外した状態で、これまで使用していた 3 V 対応の LED ランプを P0 に接続します。Grove Shield なら P0 のコネクタを使います。単体の LED なら P0 から電流制限抵抗を通してプラス側、マイナス側を GND につなぎます。モーター、ポンプ、電池は外します。
+2. 作品を保存し、USB で接続します。新しい B2SV3.hex を MICROBIT ドライブに一度コピーし、背面の点滅が終わるまで待ちます。基板の前のプログラムは上書きされます。
+3. 試験サイトを再読み込みし、「ファイル」から outputs.sb3 を開きます。「USB 接続」で基板を選び、「実機同期中」を確認します。Chrome を前面に置きます。作品はブラウザーが実行するため、基板へ転送するのは HEX のみです。
+
+| 順番 | 操作 | 実機の期待動作 | 「USB 設定」の基板応答 |
+|---|---|---|---|
+| 1 | 緑の旗 | ハート全体が光る。上から 2、5、5、3、1 点。外付け LED は中間の明るさ | 画面 16点 → P0 50% |
+| 2 | B を押す | 外付け LED が最大の明るさ | P0 100% |
+| 3 | ロゴに触れて離す | 内蔵スピーカーが約 0.7 秒鳴って止まる。P0 は点灯を維持 | 音 440 Hz（60%）→ 音を停止 |
+| 4 | A を押す | 外付け LED が消える | P0 0% |
+| 5 | ケーブルに無理がかからないよう軽くゆさぶる | ハートに代わって HELLO が流れる | 文字 5字 |
+| 6 | B で再点灯し、赤い停止 | 外付け LED と基板の画面が消える | P0 100%。一括停止は集計外 |
+
+「USB 設定」の送信件数と基板応答件数は接続中の累計です。応答欄は直近8件まで表示します。音の開始と停止は別々に数えます。基板の応答は命令の処理を示し、端子電圧や実際の発光・発音を測定していません。0% と 100% は LOW と HIGH、50% は PWM です。明るさの見え方はランプの種類で変わります。表示は英数字と記号の先頭18文字に対応し、非対応の文字は「?」になります。
+
+うまく動かないときはその操作の直後に「USB 設定」を開きます。送信が増えない場合は実機同期後に旗を押したか、送信だけ増えた場合は基板の版と接続状態を確認します。応答があるのに P0 が変化しない場合は、電源を外して端子・極性を確認します。テスターがあれば、P0 と GND の間が A で約 0 V、B で約 3 V になるかも参考になります。同じ P0 をタッチやアナログ入力と併用しないでください。
+
+各行の成否、ハートの欠けた位置、読めた文字、音の有無、赤い停止の結果をお知らせください。失敗した場合は操作直後の「USB 設定」の画面、端末・Chrome 版、LED の種類や配線、エラー文があれば添えてください。氏名等は隠してください。
+
+## 参考資料　後日の無線試験の準備
 
 1. Chrome を使える Chromebook と micro:bit V2、通信用 USB ケーブルを各2台分用意します。最初は外部部品、モータ、ポンプ、電池を外します。無線には個人情報を使わないでください。
 2. 書き込みで今のプログラムが消えます。必要な元の作品は先に保存してください。各基板の MICROBIT ドライブに同一の B2SV3.hex をコピーし、背面の書き込みランプが点滅を終えるまで待ちます。通常は授業ごとの書き直しは不要です。

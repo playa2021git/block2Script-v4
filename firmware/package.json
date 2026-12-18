@@ -1,6 +1,6 @@
 {
   "name": "b2sv3-firmware",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "scripts": {"build": "node build.mjs"},
   "devDependencies": {"pxt-microbit": "9.1.3"}

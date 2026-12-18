@@ -91,7 +91,7 @@ jobs:
                 echo "Verified $path"
               done < sums
               grep -q 'firmware/B2SV3.hex' sums
-              for example in io radio scale; do grep -Fq "examples/$example.sb3" sums; done
+              for example in io outputs radio scale; do grep -Fq "examples/$example.sb3" sums; done
               exit 0
             fi
             sleep 10

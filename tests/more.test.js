@@ -75,8 +75,7 @@ test('simulator isolates output and new physical sessions require fresh state an
     await device.updateState();
     device.sendCommandSet([{}]);
     assert.equal(writes.length,0);
-    // Before the flag, only an actual button hat may write. A clicked
-    // stack with the same top block must not enable other outputs.
+    // Before the flag a clicked stack may not write, even with a physical hat.
     const thread = {
         topBlock:'button',stackClick:true,
         target:{blocks:{getBlock:()=>({opcode:'microbitMore_whenButtonEvent'})}}
@@ -88,6 +87,26 @@ test('simulator isolates output and new physical sessions require fresh state an
     device.sendCommandSet([{id:34}]);
     device.sendCommandSet([{id:96}]); // VM stop-all has no thread.
     assert.deepEqual(writes.splice(0),[{id:97},{id:96}]);
+    for (const [opcode,field,value,granted] of [
+        ['microbitMore_whenTouchEvent','NAME','LOGO',true],
+        ['microbitMore_whenTouchEvent','NAME','P0',false],
+        ['microbitMore_whenGesture','GESTURE','SHAKE',true],
+        ['microbitMore_whenGesture','GESTURE','FACE_UP',false]
+    ]) {
+        thread.target.blocks.getBlock=()=>({opcode,fields:{[field]:{value}}});
+        thread.stackClick = true;
+        device.sendCommandSet([{id:65}],{thread});
+        thread.stackClick = false;
+        device.sendCommandSet([{id:34}],{thread});
+        device.sendCommandSet([{id:35}],{thread});
+        device.sendCommandSet([{id:65}],{thread});
+        device.sendCommandSet([{id:97}],{thread});
+        device.sendCommandSet([{id:96}],{thread});
+        assert.deepEqual(writes.splice(0),granted ? [{id:65},{id:97},{id:96}] : []);
+    }
+    device.gestureEvents.SHAKE=123;
+    runtime.emit('PROJECT_LOADED');
+    assert.deepEqual(device.gestureEvents,{});
     runtime.emit('PROJECT_START');
     const old = [{}];
     device.sendCommandSet(old);

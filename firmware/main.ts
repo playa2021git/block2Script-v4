@@ -1,4 +1,4 @@
-// B2SV3 1.0.1 — MakeCode micro:bit V2. No user programs stored on the board.
+// B2SV3 1.0.2 — MakeCode micro:bit V2. No user programs stored on the board.
 // USB packet layout and Microbit More command IDs are documented in PROTOCOL.md.
 let live = false
 let lastHeartbeat = 0
@@ -18,7 +18,8 @@ let degrees = 0
 let scaleOK = false
 let grams = 0
 let tareUntil = 0
-let scrollVersion = 0
+let matrix = pins.createBuffer(25)
+let upperAt = -1
 let displayText = ""
 let speed = 120
 let group = 1
@@ -50,6 +51,15 @@ function queue(b: Buffer) {
     if (live && packets.length < 20) packets.push(b)
 }
 
+// Report commands handled by this board. This is not an electrical measurement.
+function reportOutput(id: number, detail: number, value: number) {
+    let b=frame(33,51,4)
+    b[5]=id
+    b[6]=detail
+    b.setNumber(NumberFormat.UInt16LE,7,value)
+    queue(b)
+}
+
 function stopAudio() {
     if (audioActive) {
         music.stopAllSounds()
@@ -67,7 +77,7 @@ function stopOutputs() {
             outputs[p] = 1
         }
     }
-    scrollVersion++
+    upperAt = -1
     displayText = ""
     led.stopAnimation()
     basic.clearScreen()
@@ -242,10 +252,15 @@ function pinCommand(id: number,p: number,v: number,b: Buffer) {
     if (id==33) {
         outputs[p]=v ? 2 : 1
         pins.digitalWritePin(100+p,v ? 1 : 0)
+        reportOutput(id,p,v ? 100 : 0)
     } else if (id==34 && b[4]==4) {
         let level=Math.min(1023,b.getNumber(NumberFormat.UInt16LE,7))
         outputs[p]=level ? 2 : 1
-        pins.analogWritePin(100+p,level)
+        // Microbit More encodes 100% as 1024. Hold the endpoints at a
+        // constant logic level and allocate a PWM channel only for dimming.
+        if (level==0 || level==1023) pins.digitalWritePin(100+p,level ? 1 : 0)
+        else pins.analogWritePin(100+p,level)
+        reportOutput(id,p,Math.round(level*100/1024))
     } else if (id==35 && b[4]==8) {
         outputs[p]=1
         let angle=Math.min(180,b.getNumber(NumberFormat.UInt16LE,7))
@@ -278,6 +293,46 @@ function labeled(b: Buffer) {
     queue(msg)
 }
 
+function displayCommand(id: number,b: Buffer) {
+    let len=b[4]
+    if (id==66) {
+        upperAt=-1
+        if (len==16) {
+            matrix.write(0,b.slice(6,15))
+            upperAt=input.runningTime()
+        }
+        return
+    }
+    if (id==67) {
+        let ready=upperAt>=0 && input.runningTime()-upperAt<=500 && len==11
+        upperAt=-1
+        if (!ready) return
+        matrix.write(15,b.slice(6,10))
+    }
+    // In CODAL, stopAnimation() clears ALL rows, even when not scrolling.
+    // Only interrupt the previous image when the replacement is complete.
+    upperAt=-1
+    displayText=""
+    led.stopAnimation()
+    if (id==67) {
+        let lit=0
+        for(let i=0;i<25;i++) {
+            let x=i%5
+            let y=Math.floor(i/5)
+            led.plotBrightness(x,y,matrix[i])
+            if (led.pointBrightness(x,y)>0) lit++
+        }
+        reportOutput(id,0,lit)
+    } else if (id==65 && len>=2) {
+        speed=Math.max(10,b[6]*10)
+        for(let i=7;i<5+len && b[i];i++) displayText+=String.fromCharCode(b[i])
+        reportOutput(id,0,displayText.length)
+    } else if (id==64) {
+        basic.clearScreen()
+        reportOutput(id,0,0)
+    }
+}
+
 function command(b: Buffer) {
     if (!valid()) return
     let id=b[5]
@@ -293,27 +348,21 @@ function command(b: Buffer) {
         setMode(p,v ? 3 : 0)
     }
     else if (id>=33 && id<=37 && len>=3) pinCommand(id,p,v,b)
-    else if (id>=64 && id<=67) {
-        scrollVersion++
-        displayText=""
-        led.stopAnimation()
-        if (id==64) basic.clearScreen()
-        if (id==65 && len>=2) {
-            speed=Math.max(10,p*10)
-            for(let i=7;i<5+len && b[i];i++) displayText+=String.fromCharCode(b[i])
-        }
-        if (id>=66) {
-            for(let i=0;i<len-1;i++) led.plotBrightness(i%5,(id==66 ? 0:3)+Math.floor(i/5),b[6+i])
-        }
-    } else if (id==96) stopAudio()
-    else if (id==97 && len==6) {
+    else if (id>=64 && id<=67) displayCommand(id,b)
+    else if (id==96) {
+        stopAudio()
+        reportOutput(id,0,0)
+    } else if (id==97 && len==6) {
         let period=b.getNumber(NumberFormat.UInt32LE,6)
-        if (!period || !b[10]) stopAudio()
+        let hz=period ? Math.min(20000,Math.round(1000000/period)) : 0
+        if (!hz || !b[10]) stopAudio()
         else {
             audioActive=true
+            music.setBuiltInSpeakerEnabled(true)
             music.setVolume(b[10])
-            music.ringTone(Math.min(20000,Math.round(1000000/period)))
+            music.ringTone(hz)
         }
+        reportOutput(id,b[10],audioActive ? hz : 0)
     } else if (id==129 || id==130) labeled(b)
     else if (id==160 && len==2) {
         group=p
@@ -348,7 +397,7 @@ function beginSession() {
     for(let p of pinList) if(pulseMode[p]) setMode(p,0)
     previousButtons=buttons()
     let hello=frame(1,0,11)
-    hello.write(5,pins.createBufferFromArray([2,2,1,66,50,83,3,1,1,0,1]))
+    hello.write(5,pins.createBufferFromArray([2,2,1,66,50,83,3,1,1,0,2]))
     send(hello)
     lastHeartbeat=input.runningTime()
     live=true
@@ -365,7 +414,8 @@ function acceptByte(v: number) {
         } else if (pending[1]!=16) pending=[]
     }
     if (pending.length<5) return
-    if (pending[4]<1 || pending[4]>20) {
+    // An 18-character text command includes delay and a trailing NUL.
+    if (pending[4]<1 || pending[4]>21 || (pending[4]==21 && pending.length>=6 && pending[5]!=65)) {
         pending=[]
         return
     }
@@ -404,11 +454,11 @@ basic.forever(function () {
     if(valid() && heading) degrees=input.compassHeading()
 })
 basic.forever(function () {
-    if(displayText.length) {
+    if(valid() && displayText.length) {
         let text=displayText
-        let version=scrollVersion
         displayText=""
-        for(let i=0;i<text.length && version==scrollVersion && valid();i++) basic.showString(text.charAt(i),speed)
+        // Multi-character strings select the native scroller. This fiber may block.
+        basic.showString(text,speed)
     }
 })
 basic.forever(function () {

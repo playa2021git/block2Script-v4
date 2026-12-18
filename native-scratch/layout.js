@@ -1,6 +1,6 @@
 import {loadStandard,simulator,extraInputs} from './pair.js';
 import {classroom} from './radio.js';
-import {installUSB} from './usb.js';
+import {firmwareVersion,installUSB} from './usb.js';
 import {attachMore} from './more.js';
 
 export function setupLayouts(native) {
@@ -23,9 +23,14 @@ export function setupLayouts(native) {
       <dialog id="layouts"><h2>学習画面を選択</h2><div></div>
       <form method="dialog"><button>閉じる</button></form></dialog>
       <dialog id="connection"><h2>micro:bit の接続先</h2>
-      <p>切り替えると実行を停止します。実機同期後、A・Bボタンのイベントは旗を押さずに出力できます。その他は緑の旗で開始してください。</p>
+      <p>切り替えると実行を停止します。実機同期後は緑の旗で開始します。旗を押す前も、A・B は出力、ロゴとゆさぶりは表示と音を操作できます。</p>
       <p id="usb-message" role="status">通信できる USB ケーブルで micro:bit V2 をつなぎます。</p>
-      <p><a href="${import.meta.env.BASE_URL}firmware/B2SV3.hex" download>先生用・共通 HEX 1.0.1 をダウンロード</a></p>
+      <p><a href="${import.meta.env.BASE_URL}firmware/B2SV3.hex?v=${firmwareVersion}" download>先生用・共通 HEX ${firmwareVersion} をダウンロード</a></p>
+      <section id="usb-outputs" hidden>
+        <strong id="output-count"></strong>
+        <div id="output-log"></div>
+        <small>直近の基板応答です。実際の電圧・光・音は実機で確認してください。</small>
+      </section>
       <button id="simulate">仮想のみ</button> <button id="connect">USB 接続</button>
       <button id="choose-usb">機器を選び直す</button>
       <button id="disconnect">切断</button><form method="dialog"><button>閉じる</button></form></dialog>`;
@@ -91,6 +96,21 @@ export function setupLayouts(native) {
         $('#usb-message').textContent=message;
         log(message,!failed);
         if(failed && !$('#connection').open) $('#connection').showModal();
+    };
+    let sent=0, replies=0;
+    const outputHistory=[];
+    const output=(event,description)=>{
+        if(event==='reset') {
+            sent=replies=outputHistory.length=0;
+            $('#usb-outputs').hidden=false;
+        } else if(event==='sent') sent++;
+        else {
+            replies++;
+            outputHistory.push(description);
+            if(outputHistory.length>8) outputHistory.shift();
+        }
+        $('#output-count').textContent='出力命令の送信 '+sent+' 件 ／ 基板応答 '+replies+' 件';
+        $('#output-log').textContent=outputHistory.join(' → ');
     };
     const showDock=show=>{
         radioVisible=show;
@@ -430,8 +450,9 @@ export function setupLayouts(native) {
         }
         if (!device) return;
         if (!board) {
-            connect=installUSB(device,vm,report);
+            connect=installUSB(device,vm,report,output);
             board = attachMore(vm,device,values=>dots.forEach((dot,i)=>dot.style.opacity=(values[i]||0)/255));
+            board.onBlockedClick=()=>report('ブロックをクリックして実機に出力するには、緑の旗を押してから再度クリックしてください。',false);
             board.simulate();
             refreshPair=simulator(classroom(vm,device,board,log),dock,pcb,log,showDock);
             $('#link').hidden = false;
@@ -451,11 +472,13 @@ export function setupLayouts(native) {
         const virtual = board.mode === 'virtual';
         renderPorts(virtual);
         const label = labels[board.mode];
-        if(board.mode==='sync' && $('#signal').textContent!==label) report('USB 接続完了。緑の旗で実行できます。',false);
+        if(board.mode==='sync' && $('#signal').textContent!==label) report('USB 接続完了（HEX '+firmwareVersion+'）。緑の旗で実行できます。',false);
         if ($('#signal').textContent !== label) {
             $('#signal').textContent = $('#link').textContent = label;
             $('#notice').textContent = board.mode === 'sync' ? '実機入力・LEDは送信指示を表示' :
                 virtual ? '金色のロゴをタッチ／ドラッグ・矢印キーで傾ける／つかんで素早く往復するとゆさぶり' : '接続状態を押して選択';
+            if (board.mode === 'sync') $('#usb-outputs').hidden=false;
+            else if (board.mode === 'connecting' || virtual) $('#usb-outputs').hidden=true;
             if (board.mode === 'lost' && !$('#connection').open) $('#connection').showModal();
         }
         if (sensors.hidden && virtual) {

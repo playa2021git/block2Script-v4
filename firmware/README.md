@@ -1,4 +1,4 @@
-# B2SV3 共通ファームウェア 1.0.1
+# B2SV3 共通ファームウェア 1.0.2
 
 micro:bit V2 を USB で接続し [B2SV3.hex](B2SV3.hex) を MICROBIT ドライブにコピーします。元のプログラムは上書きされます。全員が同じファイルを使い、作品はブラウザーで実行します。[接続と試験手順](../docs/V3_HARDWARE.md) も確認してください。
 
@@ -17,6 +17,8 @@ pxt-microbit 9.1.3 と固定した推移依存を使用。build.mjs は install 
 - [ファームウェアソース](main.ts) と [USB 仕様](PROTOCOL.md)
 - [MakeCode のライセンス](MakeCode-LICENSE.txt)、[Mini Scales のライセンス](MiniScales-LICENSE.txt)、[第三者表記](../THIRD_PARTY_NOTICES.md)
 
-1.0.1 は内蔵スピーカーを有効にし、音声のエッジ端子への出力を無効にしています。1.0.0 の試験版からは一度だけ再転送してください。1.0.1 の SHA-256 は `16c0c542c081bce5e07f94ebb82ae6a9989f449a71b1c201c796982f12ff5bf3` です。
+1.0.2 では 5×5 の表示を上下まとめて更新し、英数字を連続スクロールします。P0 等の 0% と 100% は LOW と HIGH、中間は PWM です。音声は V2 の内蔵スピーカーに出し、エッジ端子に出しません。「USB 設定」に基板が処理した出力命令の履歴が出ます。1.0.1 以前の基板は一度だけ更新してください。
+
+1.0.2 の SHA-256 は `077a312da90601675d45590beda288a1b2ec77da384fae1f11503e3b840d67f3` です。
 
 [CODAL](CODAL-LICENSE.txt) と [nRF5](nRF5-LICENCE.txt) の表示も保持してください。HEX は Nordic 製 IC 搭載の micro:bit V2 用です。

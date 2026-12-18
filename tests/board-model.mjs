@@ -9,8 +9,8 @@ export function boardModel(source) {
     }
     const fmt={};
     for(const name of ['UInt16','UInt32','Int16','Int32','Float32','Float64']) fmt[name+'LE']=name.replace('UInt','Uint');
-    const fibers=[],incoming=[],down={},pixel=[],levels={},events={};
-    const hw={pixel,levels,down,opened:0,chosen:0,group:0,tone:0,load:314.6,zero:0,scale:false,frames:[],events};
+    const fibers=[],incoming=[],down={},pixel=Array(25).fill(0),levels={},modes={},events={};
+    const hw={pixel,levels,modes,down,opened:0,chosen:0,group:0,tone:0,load:314.6,zero:0,scale:false,frames:[],events};
     let controller,port,paused=false;
     const serial={
         redirectToUSB(){},setRxBufferSize(){},
@@ -18,7 +18,7 @@ export function boardModel(source) {
         writeBuffer(b){
             if(!controller || paused) return;
             const buf=b.slice();
-            if(hw.old && buf[3]===0){buf[11]=2;buf[buf.length-1]--;}
+            if(hw.old && buf[3]===0){buf[15]=1;buf[buf.length-1]--;}
             // Split every frame to exercise the actual Web Serial decoder.
             controller.enqueue(buf.slice(0,3));
             controller.enqueue(buf.slice(3));
@@ -39,8 +39,9 @@ export function boardModel(source) {
         onGesture(id,fn){events['g'+id]=fn},soundLevel:()=>31,magneticForce:()=>0,compassHeading:()=>93};
     const pins={
         createBuffer:n=>new Bytes(n),createBufferFromArray:arr=>new Bytes(arr),
-        digitalReadPin:()=>0,analogReadPin:()=>512,digitalWritePin:(p,v)=>levels[p]=v,
-        analogWritePin:(p,v)=>levels[p]=v,servoSetPulse:(p,v)=>levels[p]=v,
+        digitalReadPin(p){modes[p]='input';return 0},analogReadPin(p){modes[p]='input';return 512},
+        digitalWritePin(p,v){modes[p]='digital';levels[p]=v},
+        analogWritePin(p,v){modes[p]='pwm';levels[p]=v},servoSetPulse(p,v){modes[p]='servo';levels[p]=v},
         setAudioPinEnabled(on){hw.audioPin=on},setPull(){},setEvents(){},analogPitch(){},pulseDuration:()=>150,
         i2cWriteBuffer(addr,b,repeat) {
             if(!hw.scale || addr!==38) return -1;
@@ -52,9 +53,11 @@ export function boardModel(source) {
     };
     const api={serial,radio,input,pins,NumberFormat:fmt,Rotation:{Pitch:0,Roll:1},Button:{A:1,B:2},
         PinEventType:{},PinPullMode:{},RadioPacketProperty:{SignalStrength:2},
-        music:{setBuiltInSpeakerEnabled(on){hw.speaker=on},ringTone(n){hw.tone=n},setVolume(){},stopAllSounds(){hw.tone=0}},
-        led:{stopAnimation(){},plot(){},plotBrightness(x,y,n){pixel[y*5+x]=n}},
-        basic:{forever(fn){fibers.push(fn)},clearScreen(){pixel.fill(0)},showString(s){hw.letter=s}},
+        music:{setBuiltInSpeakerEnabled(on){hw.speaker=on},ringTone(n){hw.tone=n},setVolume(n){hw.volume=n},stopAllSounds(){hw.tone=0}},
+        // CODAL AnimatedDisplay::stopAnimation clears the entire display image.
+        led:{stopAnimation(){pixel.fill(0)},plot(x,y){pixel[y*5+x]=255},
+            plotBrightness(x,y,n){pixel[y*5+x]=n},pointBrightness(x,y){return pixel[y*5+x]}},
+        basic:{forever(fn){fibers.push(fn)},clearScreen(){pixel.fill(0)},showString(s,speed){hw.letter=s;hw.speed=speed}},
         control:{createBufferFromUTF8:s=>new TextEncoder().encode(s),onEvent(p,e,fn){events[p+'-'+e]=fn}}};
     new Function(...Object.keys(api),source)(...Object.values(api));
     setInterval(()=>fibers.forEach(f=>f()),15);
