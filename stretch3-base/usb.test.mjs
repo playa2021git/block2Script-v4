@@ -66,6 +66,35 @@ async function pairedRadio(p,q) {
     console.log('Two independent USB sessions with the same firmware and radio.sb3 exchanged button events, LEDs, numbers, strings and named values.');
 }
 
+// Exercise the same port while Chrome still owns its previous reader and writer.
+async function reopen(p) {
+    await p.evaluate(()=>hw.closeDelay=180);
+    await p.click('#usb');
+    await p.click('#connect');
+    await p.waitForFunction(()=>hw.opened===3 && unit.board.mode==='sync');
+    assert.deepEqual(await p.evaluate(()=>[hw.chosen,hw.levels[100],hw.tone]),[1,0,0]);
+    assert.equal(await p.locator('#output-log').textContent(),'');
+    await p.evaluate(()=>hw.closeDelay=0);
+}
+
+async function checkPassiveReads(p) {
+    const values=await p.evaluate(async()=>{
+        const blocks=vm.runtime._primitives;
+        const monitor={thread:{updateMonitor:true}};
+        const click={thread:{stackClick:true,target:{blocks:{getBlock:()=>({opcode:'microbitMore_getAnalogValue'})}}}};
+        const pin={PIN:'0'};
+        const start=hw.frames.length;
+        return [
+            await blocks.microbitMore_getAnalogValue(pin,monitor),
+            await blocks.microbitMore_getAnalogValue(pin,click),
+            await blocks.microbitMore_whenTouchEvent({NAME:'P0',EVENT:'DOWN'},monitor),
+            await blocks.microbitMore_isPinTouched({NAME:'P0'},monitor),
+            hw.frames.slice(start).some(b=>b[5]===224 || b[5]===2),hw.modes[100]
+        ];
+    });
+    assert.deepEqual(values,['出力中','出力中',false,false,false,'digital']);
+}
+
 try {
     const p=await station();
     await p.evaluate(()=>hw.old=true);
@@ -85,6 +114,24 @@ try {
     await call('playTone',{FREQ:440,VOL:100});
     await p.waitForFunction(()=>hw.modes[100]==='digital' && hw.levels[100]===1 && hw.tone===440);
     assert.equal(await call('getAnalogValue',{PIN:'1'}),50);
+    await checkPassiveReads(p);
+    // Longer than both the 2.5 s output guard and the 4.5 s upstream timeout.
+    const burst=await p.evaluate(async()=>{
+        const start=hw.frames.length;
+        for(let n=0;n<48;n++) {
+            if(n===5) hw.down[2]=true;
+            await device.setPinPWM(0,500+n);
+        }
+        hw.down[2]=false;
+        return [hw.frames.slice(start).filter(b=>b[5]===34).length,
+            hw.levels[100],device.isButtonPressed('B'),unit.board.mode];
+    });
+    assert.deepEqual(burst,[48,547,true,'sync']);
+    // An explicit analog read in a program still selects input mode.
+    assert.equal(await call('getAnalogValue',{PIN:'0'}),50);
+    assert.equal(await p.evaluate(()=>hw.modes[100]),'input');
+    await call('setAnalogOut',{PIN:'0',LEVEL:100});
+    await reopen(p);
     await p.evaluate(()=>{hw.scale=true;hw.down[1]=true});
     await p.waitForFunction(()=>unit.scaleConnected() && device.isButtonPressed('A'));
     assert.equal(await p.evaluate(()=>unit.weight()),315);
@@ -138,6 +185,7 @@ try {
     assert.equal(await p.evaluate(()=>hw.pixel.map(x=>Number(!!x)).join('')),'0101011111111110111000100');
     await p.evaluate(()=>hw.down[2]=true);
     await p.waitForFunction(()=>hw.modes[100]==='digital' && hw.levels[100]===1);
+    await checkPassiveReads(p); // The guard must survive SB3 loads.
     await p.evaluate(()=>{hw.down[2]=false; hw.down[121]=true});
     await p.waitForFunction(()=>hw.tone===440 && hw.volume===153);
     await p.evaluate(()=>hw.down[121]=false);

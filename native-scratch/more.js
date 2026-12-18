@@ -182,7 +182,9 @@ export function attachMore(vm, device, paint) {
     const commands = new WeakMap();
     const virtual = () => board.mode === 'virtual';
     const live = () => device.isConnected() && transport === device._ble;
-    const fresh = () => live() && board.mode === 'sync' && performance.now()-lastState < 2500;
+    // Web Serial receives state frames independently of Microbit More's poller.
+    const fresh = () => live() && board.mode === 'sync' &&
+        performance.now()-(transport.lastState ?? lastState) < 2500;
 
     function change(mode) {
         silence();
@@ -282,7 +284,10 @@ export function attachMore(vm, device, paint) {
         const displayOrSound = batch.every(({id})=>[64,65,66,67,PLAY_TONE,STOP_TONE].includes(id));
         if (!allowed(util,displayOrSound) && !((stopping || sensorSetup) && fresh())) return Promise.resolve();
         for (const command of batch) commands.set(command,generation);
-        return original.sendCommandSet(batch,util);
+        const link=transport;
+        const result=original.sendCommandSet(batch,util);
+        // Undefined means the VM should retry once the transport is free.
+        return result && link?.refreshInputs ? result.then(()=>link.refreshInputs()) : result;
     };
     device.sendCommand = command => {
         // Only batches approved above can reach the asynchronous write.

@@ -90,6 +90,23 @@ builtinExtensions.b2sradio = () => require('../extensions/classroom').Radio;
 builtinExtensions.b2sscale = () => require('../extensions/classroom').Scale;
 class ExtensionManager {`));
 await patch('node_modules/scratch-vm/src/extensions/microbitMore/microbitMore.mjs','showStatusButton: false',text=>text.replace('showStatusButton: true','showStatusButton: false').replace('data.slice(8, 20)','data.slice(8, 19)'));
+// The VM rebuilds its primitives after loading a project or switching locale.
+// Check USB pin ownership inside the extension so those refreshes retain it.
+await patch('node_modules/scratch-vm/src/extensions/microbitMore/microbitMore.mjs',
+ 'this.microbit.keepPinOutput',text=>{
+    const guards=[
+        ['getAnalogValue', 'parseInt(args.PIN, 10)', 'microbitMore_getAnalogValue', "'出力中'"],
+        ['whenTouchEvent', 'MbitMoreButtonPinIndex[args.NAME]', null, 'false'],
+        ['isPinTouched', 'MbitMoreButtonPinIndex[args.NAME]', 'microbitMore_isPinTouched', 'false']
+    ];
+    for(const [name,pin,reporter,result] of guards) {
+        const start=name+'(args, util) {';
+        if(text.split(start).length!==2) throw Error('Unexpected Microbit More method '+name);
+        text=text.replace(start,start+'\n      if (this.microbit.keepPinOutput && this.microbit.keepPinOutput('+
+            pin+', util, '+JSON.stringify(reporter)+')) return '+result+';');
+    }
+    return text;
+ });
 // Keep old Scratch microbit_* projects on the V3 transport too.
 await patch('node_modules/scratch-vm/src/extensions/scratch3_microbit/index.js','../classroom',text=>{
  const old='new MicroBit(this.runtime, Scratch3MicroBitBlocks.EXTENSION_ID)';

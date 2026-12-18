@@ -44,6 +44,9 @@ class Link {
     listeners=new Map();
     pending=new Map();
     decoder=new Decoder();
+    driven=new Set();
+    closed=false;
+    verified=false;
     constructor(device,report,receive,output) {
         this.device=device;
         this.report=report;
@@ -51,7 +54,7 @@ class Link {
         this.output=output;
     }
     isConnected() { return this.verified && !this.closed; }
-    async open(forceChoice) {
+    async open(forceChoice,previousClose) {
         try {
             const serial=navigator.serial;
             if(!serial) return this.fail('この端末では USB 接続を使えません。Chrome の設定を先生と確認してください。');
@@ -62,6 +65,9 @@ class Link {
             });
             if(this.closed) return;
             const port=!forceChoice && ports.length===1 ? ports[0] : await serial.requestPort({filters:[filter]});
+            // requestPort needs a user gesture. Only wait for the previous
+            // reader, writer and exclusive port lock after choosing the port.
+            await previousClose;
             if(this.closed) return;
             await port.open({baudRate:115200});
             if(this.closed) return port.close();
@@ -135,8 +141,20 @@ class Link {
         if(ch===1) this.values.delete(1);
         return value ? {message:encode(value)} : null;
     }
+    async refreshInputs() {
+        // The upstream timer skips reads while a batch holds bleBusy. Consume
+        // queued USB samples in between batches, even in a tight output loop.
+        if(!this.isConnected() || this.device.bleBusy || !this.values.has(1)) return;
+        await this.device.updateState();
+        if(this.isConnected() && !this.device.bleBusy) await this.device.updateMotion();
+    }
     async command(data) {
         if(!this.isConnected()) return;
+        const [id,pin,mode]=data;
+        if(id===33 || id===34 || id===35) this.driven.add(pin);
+        if(id===36 || ((id===2 || id===37) && mode)) this.driven.delete(pin);
+        if(id>=224 && id<=226) this.driven.delete(id-224);
+        if(id===241) this.driven.clear();
         try {
             await this.writer.write(packet(data));
             if(!this.closed && outputIds.includes(data[0])) this.output('sent');
@@ -150,11 +168,15 @@ class Link {
         this.disconnect();
         this.device.onDisconnect();
     }
-    async disconnect() {
-        if(this.closed) return;
+    disconnect() {
+        if(this.closed) return this.closing;
         clearInterval(this.timer);
         const stop=this.command([241]);
         this.closed=true;
+        this.closing=this.release(stop);
+        return this.closing;
+    }
+    async release(stop) {
         for(const finish of this.pending.values()) finish(null);
         try {await this.reader?.cancel();} catch {}
         await stop;
@@ -166,12 +188,27 @@ class Link {
 
 export function installUSB(device,vm,report,output=()=>{}) {
     let choose=false;
+    // Reading an ADC or configuring touch on the nRF52 switches the pin to
+    // input. A monitor, reporter click or continuously polled touch hat must
+    // not silently turn off a lamp. Explicit program reads still change mode.
+    device.keepPinOutput=(pin,util,reporter)=>{
+        const link=device._ble;
+        if(!link?.isConnected() || !link.driven?.has(pin)) return false;
+        if(!reporter) return true; // A touch event hat is polled in the background.
+        const thread=util?.thread;
+        if(thread?.updateMonitor) return true;
+        if(!thread?.stackClick) return false;
+        const top=thread.target.blocks.getBlock(thread.topBlock) ||
+            vm.runtime.flyoutBlocks.getBlock(thread.topBlock);
+        return top?.opcode===reporter;
+    };
     device.scanSerial=()=>{
-        device._ble?.disconnect();
+        const previousClose=device._ble?.disconnect();
         device.stopUpdater();
+        clearTimeout(device._timeoutID);
         const link=new Link(device,report,(ch,b)=>vm.runtime.b2s?.receiveUSB(ch,b),output);
         device._ble=link;
-        link.open(choose);
+        link.open(choose,previousClose);
         choose=false;
     };
     device.scan=()=>device.scanSerial();

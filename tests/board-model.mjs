@@ -11,7 +11,7 @@ export function boardModel(source) {
     for(const name of ['UInt16','UInt32','Int16','Int32','Float32','Float64']) fmt[name+'LE']=name.replace('UInt','Uint');
     const fibers=[],incoming=[],down={},pixel=Array(25).fill(0),levels={},modes={},events={};
     const hw={pixel,levels,modes,down,opened:0,chosen:0,group:0,tone:0,load:314.6,zero:0,scale:false,frames:[],events};
-    let controller,port,paused=false;
+    let controller,port,paused=false,inUse=false;
     const serial={
         redirectToUSB(){},setRxBufferSize(){},
         readBuffer:()=>new Bytes(incoming.splice(0,12)),
@@ -66,6 +66,8 @@ export function boardModel(source) {
         getInfo:()=>({usbVendorId:0x0d28,usbProductId:0x0204}),
         async open(o) {
             if(o.baudRate!==115200) throw Error('bad baud');
+            if(inUse) throw new DOMException('Port is already open','InvalidStateError');
+            inUse=true;
             hw.opened++;
             paused=false;
             port.readable=new ReadableStream({start(c){controller=c},cancel(){controller=null}});
@@ -74,7 +76,11 @@ export function boardModel(source) {
                 if(!paused) incoming.push(...bytes);
             }});
         },
-        async close(){controller=null}
+        async close(){
+            if(hw.closeDelay) await new Promise(resolve=>setTimeout(resolve,hw.closeDelay));
+            controller=null;
+            inUse=false;
+        }
     };
     return hw;
 }
