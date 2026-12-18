@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {attachMore} from '../native-scratch/more.js';
 
-test('simulator isolates output and new physical sessions require fresh state and run',async()=>{
+test('a synchronized stack click runs only that stack, preserving stops and session isolation',async()=>{
     const runtime = new EventEmitter();
     let stops = 0;
     const writes = [];
@@ -71,18 +71,28 @@ test('simulator isolates output and new physical sessions require fresh state an
     assert.deepEqual(device.gestureEvents,{});
     assert.deepEqual(device.buttonEvents.LOGO,{});
     runtime.emit('PROJECT_START');
-    device.sendCommandSet([{}]);
+    const thread = {
+        topBlock:'flag',stackClick:true,
+        target:{blocks:{getBlock:()=>({opcode:'event_whenflagclicked'})}}
+    };
+    device.sendCommandSet([{id:34}],{thread}); // Not synchronized yet.
     await device.updateState();
     device.sendCommandSet([{}]);
     assert.equal(writes.length,0);
-    // Before the flag a clicked stack may not write, even with a physical hat.
-    const thread = {
-        topBlock:'button',stackClick:true,
-        target:{blocks:{getBlock:()=>({opcode:'microbitMore_whenButtonEvent'})}}
-    };
-    device.sendCommandSet([{}],{thread});
-    assert.deepEqual(writes,[]);
-    thread.stackClick = false;
+    const clickBatch=[{id:34}];
+    device.sendCommandSet(clickBatch,{thread});
+    device.sendCommandSet([{id:35}],{thread:{...thread,updateMonitor:true}});
+    thread.stackClick=false;
+    device.sendCommandSet([{id:35}],{thread}); // Click did not arm other scripts.
+    assert.deepEqual(writes.splice(0),[{id:34}]);
+    runtime.emit('PROJECT_STOP_ALL');
+    device.sendCommand(clickBatch[0]);
+    thread.stackClick=true;
+    device.sendCommandSet(clickBatch,{thread}); // Never replay an old command.
+    device.sendCommandSet([{id:65}],{thread}); // A new click works after stop.
+    assert.deepEqual(writes.splice(0),[{id:65}]);
+    thread.stackClick=false;
+    thread.target.blocks.getBlock=()=>({opcode:'microbitMore_whenButtonEvent'});
     device.sendCommandSet([{id:97}],{thread});
     device.sendCommandSet([{id:34}]);
     device.sendCommandSet([{id:96}]); // VM stop-all has no thread.
@@ -96,6 +106,7 @@ test('simulator isolates output and new physical sessions require fresh state an
         thread.target.blocks.getBlock=()=>({opcode,fields:{[field]:{value}}});
         thread.stackClick = true;
         device.sendCommandSet([{id:65}],{thread});
+        assert.deepEqual(writes.splice(0),[{id:65}]);
         thread.stackClick = false;
         device.sendCommandSet([{id:34}],{thread});
         device.sendCommandSet([{id:35}],{thread});

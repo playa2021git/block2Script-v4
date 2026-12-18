@@ -255,18 +255,15 @@ export function attachMore(vm, device, paint) {
         }
         return result;
     };
-    // Scratch polls physical hats even before the green flag. Only direct
-    // A/B events can drive pins then. Logo and shake may use the screen and
-    // speaker, without arming motors on contact or changes of orientation.
+    // A Scratch stack click starts one thread without PROJECT_START.
+    // Give only that thread access. Keep the limits on automatically polled
+    // hardware events until the user starts the project with the green flag.
     function allowed(util, displayOrSound=false) {
         if (!fresh()) return false;
         if (armed) return true;
         const thread = util?.thread;
-        if (!thread) return false;
-        if (thread.stackClick) {
-            board.onBlockedClick?.();
-            return false;
-        }
+        if (!thread || thread.updateMonitor) return false;
+        if (thread.stackClick) return true;
         const hat = thread.target.blocks.getBlock(thread.topBlock);
         if (hat?.opcode === 'microbitMore_whenButtonEvent') return true;
         return displayOrSound && (

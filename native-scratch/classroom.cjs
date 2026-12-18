@@ -82,9 +82,10 @@ class ScratchMicroBit {
         }
         return this.device.isTouched('P'+pin);
     }
-    displayMatrix(rows) {
-        this.device.displayPixels(Array.from(rows,row=>Array.from({length:5},(_,i)=>row&(1<<i)?255:0)));
+    displayMatrix(rows,util) {
+        const matrix=Array.from(rows,row=>Array.from({length:5},(_,i)=>row&(1<<i)?255:0));
+        return this.device.displayPixels(matrix,util);
     }
-    displayText(text) { this.device.displayText(text,120); }
+    displayText(text,util) { return this.device.displayText(text,120,util); }
 }
 module.exports = {Radio,Scale,ScratchMicroBit};

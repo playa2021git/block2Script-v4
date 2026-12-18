@@ -23,7 +23,7 @@ export function setupLayouts(native) {
       <dialog id="layouts"><h2>学習画面を選択</h2><div></div>
       <form method="dialog"><button>閉じる</button></form></dialog>
       <dialog id="connection"><h2>micro:bit の接続先</h2>
-      <p>切り替えると実行を停止します。実機同期後は緑の旗で開始します。旗を押す前も、A・B は出力、ロゴとゆさぶりは表示と音を操作できます。</p>
+      <p>切り替えると実行を停止します。実機同期後はブロックの塊をクリックすると、その塊だけを実行します。実行画面の緑の旗を押すと、旗から始まるすべての塊が動きます。</p>
       <p id="usb-message" role="status">通信できる USB ケーブルで micro:bit V2 をつなぎます。</p>
       <p><a href="${import.meta.env.BASE_URL}firmware/B2SV3.hex?v=${firmwareVersion}" download>先生用・共通 HEX ${firmwareVersion} をダウンロード</a></p>
       <section id="usb-outputs" hidden>
@@ -452,7 +452,6 @@ export function setupLayouts(native) {
         if (!board) {
             connect=installUSB(device,vm,report,output);
             board = attachMore(vm,device,values=>dots.forEach((dot,i)=>dot.style.opacity=(values[i]||0)/255));
-            board.onBlockedClick=()=>report('ブロックをクリックして実機に出力するには、緑の旗を押してから再度クリックしてください。',false);
             board.simulate();
             refreshPair=simulator(classroom(vm,device,board,log),dock,pcb,log,showDock);
             $('#link').hidden = false;
@@ -472,7 +471,7 @@ export function setupLayouts(native) {
         const virtual = board.mode === 'virtual';
         renderPorts(virtual);
         const label = labels[board.mode];
-        if(board.mode==='sync' && $('#signal').textContent!==label) report('USB 接続完了（HEX '+firmwareVersion+'）。緑の旗で実行できます。',false);
+        if(board.mode==='sync' && $('#signal').textContent!==label) report('USB 接続完了（HEX '+firmwareVersion+'）。ブロックの塊をクリックして試せます。',false);
         if ($('#signal').textContent !== label) {
             $('#signal').textContent = $('#link').textContent = label;
             $('#notice').textContent = board.mode === 'sync' ? '実機入力・LEDは送信指示を表示' :

@@ -114,6 +114,19 @@ await patch('node_modules/scratch-vm/src/extensions/scratch3_microbit/index.js',
  return text.replace(old,"new (require('../classroom').ScratchMicroBit)(this.runtime)")
      .replace('showStatusButton: true','showStatusButton: false');
 });
+// Pass the Scratch thread through legacy display blocks too. A busy device
+// yields the thread and returns undefined so the VM can retry the same block.
+await patch('node_modules/scratch-vm/src/extensions/scratch3_microbit/index.js',
+ 'displaySymbol (args, util)',text=>{
+    const matrix='this._peripheral.displayMatrix(this._peripheral.ledMatrixState);';
+    const scroll='if (text.length > 0) this._peripheral.displayText(text);';
+    if(text.split(matrix).length!==3 || !text.includes(scroll)) throw Error('Unexpected Scratch micro:bit display commands');
+    return text.replace('displaySymbol (args)', 'displaySymbol (args, util)')
+        .replace('displayClear ()', 'displayClear (args, util)')
+        .replace('displayText (args)', 'displayText (args, util)')
+        .replaceAll(matrix,'if (!this._peripheral.displayMatrix(this._peripheral.ledMatrixState, util)) return;')
+        .replace(scroll,'if (text.length > 0 && !this._peripheral.displayText(text, util)) return;');
+ });
 await patch('src/lib/libraries/extensions/index.jsx', '// V3 microbit USB',text=>
  text.replace(/extensionId: 'microbit',[\s\S]*?launchPeripheralConnectionFlow: true,/,entry=>
     entry.replace('bluetoothRequired: true','bluetoothRequired: false')

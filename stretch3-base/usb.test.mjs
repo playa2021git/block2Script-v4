@@ -33,6 +33,71 @@ async function station() {
     return p;
 }
 
+// Exercise real Blockly pointer clicks, without arming the project first.
+async function checkStackClicks() {
+    const page=await station();
+    if(await page.evaluate(()=>document.body.dataset.view==='1')) await page.click('#toggle');
+    await page.evaluate(async data=>{
+        const frame=document.querySelector('#scratch-frame').contentWindow;
+        await vm.loadProject(frame.Uint8Array.from(atob(data),c=>c.charCodeAt(0)));
+        vm.emitWorkspaceUpdate();
+        window.ws=frame.scratchNative.getController().workspace;
+        window.starts=0;
+        vm.runtime.on('PROJECT_START',()=>starts++);
+    },(await readFile('examples/outputs.sb3')).toString('base64'));
+    await page.waitForFunction(()=>ws.getTopBlocks(false).length===5);
+    await page.click('#usb');
+    await page.waitForFunction(()=>unit.board.mode==='sync');
+    const frame=page.frameLocator('#scratch-frame');
+    const click=async(key,child=false)=>{
+        const id=await page.evaluate(([key,child])=>{
+            const hat=ws.getTopBlocks(false).find(b=>(b.getFieldValue('NAME') || b.type)===key);
+            return (child ? hat.getNextBlock() : hat).id;
+        },[key,child]);
+        await frame.locator('g[data-id="'+id+'"]').click({position:{x:16,y:23}});
+    };
+    assert.equal(await page.locator('#output-log').textContent(),'');
+    await click('event_whenflagclicked');
+    await page.waitForFunction(()=>hw.pixel.filter(Boolean).length===16 && hw.levels[100]===512);
+    assert.equal(await page.locator('#output-log').textContent(),'画面 16点 → P0 50%');
+    await click('B');
+    await page.waitForFunction(()=>hw.levels[100]===1);
+    await click('A',true);
+    await page.waitForFunction(()=>hw.levels[100]===0);
+    await click('LOGO');
+    await page.waitForFunction(()=>hw.tone===440);
+    await page.waitForFunction(()=>hw.tone===0);
+    await click('microbitMore_whenGesture');
+    await page.waitForFunction(()=>hw.letter==='HELLO');
+    assert.equal(await page.evaluate(()=>starts),0);
+    assert.equal(await page.locator('#output-count').textContent(),'出力命令の送信 7 件 ／ 基板応答 7 件');
+    await page.click('#halt');
+    await page.waitForFunction(()=>hw.pixel.every(n=>n===0) && !device.bleBusy);
+    await click('B');
+    await page.waitForFunction(()=>hw.levels[100]===1);
+    assert.equal(await page.evaluate(()=>starts),0);
+    await frame.locator('img[class*="green-flag_green-flag"]').click();
+    await page.waitForFunction(()=>starts===1 && hw.pixel.filter(Boolean).length===16 && hw.levels[100]===512);
+    await click('A');
+    await page.waitForFunction(()=>hw.levels[100]===0);
+    await page.click('#halt');
+    await page.waitForFunction(()=>hw.pixel.every(n=>n===0) && !device.bleBusy);
+    // Old Scratch microbit_* opcodes use a different adapter to the same device.
+    await page.evaluate(()=>vm.extensionManager.loadExtensionIdSync('microbit'));
+    for(const [name,args,receipt] of [
+        ['displaySymbol',{MATRIX:'1'.repeat(25)},'画面 25点'],
+        ['displayClear',{},'画面 0点'],
+        ['displayText',{TEXT:'A'},'文字 1字']
+    ]) {
+        await page.waitForFunction(()=>!device.bleBusy);
+        await page.evaluate(([name,args])=>vm.runtime._primitives['microbit_'+name](args,
+            {thread:{stackClick:true,target:vm.editingTarget}}),[name,args]);
+        await page.waitForFunction(text=>document.querySelector('#output-log').textContent.endsWith(text),receipt);
+    }
+    await page.close();
+    console.log('Scratch stack clicks passed before project start, after stop and after the stage flag.');
+}
+
 async function pairedRadio(p,q) {
     const sb3=(await readFile('examples/radio.sb3')).toString('base64');
     for(const page of [p,q]) {
@@ -232,6 +297,8 @@ try {
     await p.waitForFunction(()=>hw.levels[101]===1);
     await p.evaluate(()=>hw.drop());
     await p.waitForFunction(()=>hw.levels[100]===0 && hw.levels[101]===0 && unit.board.mode==='lost');
+    await p.close();
+    await checkStackClicks();
     assert.deepEqual(errors,[]);
     console.log('USB handshake, version rejection, reconnect, More I/O, Mini Scales, Radio, emergency stop and watchdog passed (mock hardware).');
 } finally {await browser.close()}
