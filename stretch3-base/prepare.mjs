@@ -84,6 +84,10 @@ await writeFile(moreEntryPath,moreEntry);
 await patch('node_modules/scratch-vm/src/extension-support/extension-manager.js','// Block2Script Stretch3 builtins',text=>text.replace('class ExtensionManager {',"// Block2Script Stretch3 builtins\nbuiltinExtensions.microbitMore = () => {const extension = require('../extensions/microbitMore/microbitMore.mjs').blockClass; extension.formatMessage = require('format-message'); return extension;};\nclass ExtensionManager {"));
 await patch('src/lib/libraries/extensions/index.jsx','// Block2Script Stretch3 library',text=>text.replace('export default [',"// Block2Script Stretch3 library\nimport microbitMoreEntry from './microbitMore/index.jsx';\nexport default [\n microbitMoreEntry,"));
 // Keep device selection in the parent. No transport may open from a project load.
+await cp('native-scratch/music.cjs',resolve(gui,'node_modules/scratch-vm/src/extensions/b2smusic.js'));
+await patch('node_modules/scratch-vm/src/extension-support/extension-manager.js','builtinExtensions.b2smusic',text=>text.replace('class ExtensionManager {',`
+builtinExtensions.b2smusic = () => require('../extensions/b2smusic');
+class ExtensionManager {`));
 await cp('native-scratch/classroom.cjs',resolve(gui,'node_modules/scratch-vm/src/extensions/classroom.js'));
 await patch('node_modules/scratch-vm/src/extension-support/extension-manager.js','builtinExtensions.b2sradio',text=>text.replace('class ExtensionManager {',`
 builtinExtensions.b2sradio = () => require('../extensions/classroom').Radio;

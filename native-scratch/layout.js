@@ -1,3 +1,4 @@
+import {installPickers} from './pickers.js';
 import {loadStandard,simulator,extraInputs} from './pair.js';
 import {classroom} from './radio.js';
 import {firmwareVersion,installUSB} from './usb.js';
@@ -297,6 +298,7 @@ export function setupLayouts(native) {
         doc.body.classList.toggle('combined',id===1);
         style.textContent = `
             html,body,body > div[class*="index_app_"] {min-width:0!important}
+            @media(max-height:810px){.blocklyToolboxDiv .scratchCategoryMenuItem{padding-block:2px}}
             .combined.radio-board [class*="gui_stage-and-target-wrapper_"] {display:none!important}
             .combined.radio-board [class*="gui_editor-wrapper_"] {flex:1 1 0!important;min-width:0}
             .compare .blocklyFlyout,.compare .blocklyToolboxDiv,
@@ -525,6 +527,7 @@ export function setupLayouts(native) {
     }
     const timer = setInterval(refreshBoard,100);
     vm.runtime.on('EXTENSION_ADDED',refreshBoard);
+    installPickers(native.getController().ScratchBlocks);
     loadStandard(vm);
     refreshBoard();
 }

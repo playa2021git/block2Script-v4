@@ -261,3 +261,26 @@ body[data-view="8"] #panel {flex:1;min-width:0;max-width:none}
 #radio-diagnostics output {white-space:pre-line}
 #radio-diagnostics button {margin-top:4px;background:#116454}
 #radio-diagnostics button:disabled {opacity:.55}
+.board-picker {width:min(530px,96vw);padding:16px;line-height:1.4;background:#fbfcff;color:#21324c}
+.board-picker h2 {margin:0;font-size:19px;color:#20344e}
+.picker-bar {display:flex;align-items:center;gap:6px}
+.picker-bar h2 {margin-right:auto}
+.board-picker button {background:#edf1fa;color:#243450;border:1px solid #cbd6e9;font-weight:600}
+.board-picker button:hover {border-color:#4374ba;background:#e0ebff}
+.board-picker button:focus-visible {outline:3px solid #8235e0;outline-offset:1px}
+.board-picker button.picker-primary {background:#2063bd;color:white;border:0;margin-left:auto;padding:9px 20px}
+.icon-grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;overflow:auto;max-height:56vh;padding:5px 7px 5px 4px;margin:9px 0}
+.icon-grid button {padding:7px 2px 4px;border-color:#316ac1;background:#3176d6;color:white;border-radius:8px}
+.icon-grid button:hover,.icon-grid button[aria-pressed=true]{background:#154b9d;box-shadow:0 0 0 2px #87ccff}
+.icon-grid button span {display:grid;grid-template-columns:repeat(5,1fr);gap:3px;width:min(52px,11vw);margin:0 auto 4px}
+.icon-grid i {aspect-ratio:1;background:#16478999;border-radius:2px}
+.icon-grid .lit {background:white;box-shadow:0 0 4px #bfe9ff}
+.icon-grid small {font-size:11px}
+.melody-picker p {font-size:13px;margin:9px 0}
+.song-grid {display:grid;grid-template-columns:52px repeat(8,1fr);gap:4px;text-align:center;align-items:center;margin:10px 0;font-size:12px;font-weight:bold}
+.song-grid button {height:clamp(19px,4vh,36px);padding:0;background:hsl(var(--hue),68%,94%);border:1px solid hsl(var(--hue),50%,85%)}
+.song-grid button[aria-pressed=true]{background:hsl(var(--hue),73%,47%);border-color:hsl(var(--hue),75%,33%)}
+.song-grid button[data-note="-"][aria-pressed=true]{background:#56637b;border-color:#39465b}
+.song-grid button.playing {outline:2px solid #182b48}
+.melody-picker input {font:16px monospace;width:100%;margin-bottom:12px;padding:7px;border-radius:5px;border:1px solid #aebbcc}
+.melody-picker small {display:block;margin-top:9px;color:#4e627c}

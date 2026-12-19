@@ -100,6 +100,19 @@ async function checkStackClicks() {
             {thread:{stackClick:true,target:vm.editingTarget}}),[name,args]);
         await page.waitForFunction(text=>document.querySelector('#output-log').textContent.endsWith(text),receipt);
     }
+    await page.evaluate(async data=>{
+        const Bytes=document.querySelector("#scratch-frame").contentWindow.Uint8Array;
+        await vm.loadProject(Bytes.from(atob(data),c=>c.charCodeAt(0)));
+        vm.emitWorkspaceUpdate();
+    },(await readFile("examples/music.sb3")).toString("base64"));
+    await page.click("#run");
+    await page.waitForFunction(()=>hw.tone===262 && hw.pixel.filter(Boolean).length===16);
+    await page.waitForFunction(()=>hw.tone===392);
+    await page.waitForFunction(()=>hw.pixel.filter(Boolean).length===12 && hw.tone>0);
+    await page.click("#halt");
+    await page.waitForFunction(()=>hw.tone===0 && hw.pixel.every(n=>!n));
+    await page.waitForTimeout(450);
+    assert.equal(await page.evaluate(()=>hw.tone),0);
     await page.close();
     console.log('Scratch stack clicks passed before project start, after stop and after the stage flag.');
 }

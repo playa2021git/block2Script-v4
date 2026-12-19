@@ -71,6 +71,14 @@
     "compatibility": "V3 専用。グループ 0～255、出力 0～7。数値、文字列（UTF-8 19バイト以内）、名前付き数値（名前8バイト以内）。受信イベントの下で受信値と電波強度を読みます。"
   },
   {
+    "id": "b2smusic",
+    "name": "基板音楽",
+    "permissions": ["serial"],
+    "network": "仮想基板の音声または USB 接続した micro:bit V2 の内蔵スピーカーを使用。",
+    "externalSave": "音名、拍数、メロディを作品に保存。",
+    "compatibility": "V3 専用。テンポ 30～300 BPM。メロディは半拍ずつ、C4 D4 E4 F4 G4 A4 B4 C5 と休符 - を空白で区切る。"
+  },
+  {
     "id": "b2sscale",
     "name": "重量センサ",
     "permissions": [

@@ -1,3 +1,4 @@
+import {music} from './music.js';
 const kinds=['Number','String','Value'];
 const encoder=new TextEncoder();
 const decoder=new TextDecoder();
@@ -24,7 +25,7 @@ export function classroom(vm,device,board,log) {
         if(physical()) {command([160,1]);command([161,6]);}
     };
     const unit={
-        board, vm, listening:false, received:0, group:1, power:6, peer:null, number:1,
+        board, vm, music:music(vm.runtime,device), listening:false, received:0, group:1, power:6, peer:null, number:1,
         setGroup(value) {
             const group=bound(value,255);
             if(group!==unit.group) clearReception();
