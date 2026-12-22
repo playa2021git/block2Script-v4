@@ -284,3 +284,6 @@ body[data-view="8"] #panel {flex:1;min-width:0;max-width:none}
 .song-grid button.playing {outline:2px solid #182b48}
 .melody-picker input {font:16px monospace;width:100%;margin-bottom:12px;padding:7px;border-radius:5px;border:1px solid #aebbcc}
 .melody-picker small {display:block;margin-top:9px;color:#4e627c}
+#lab {background:#62e5c5;color:#0d3043;font-weight:bold;border-color:#62e5c5}
+#lab.recording {background:#ffdbcc;color:#8d2208}
+body:has(#lab-host.split) main {margin-right:42vw;overflow:auto}

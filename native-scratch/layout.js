@@ -1,3 +1,4 @@
+import {mountLab} from './lab/main.js';
 import {installPickers} from './pickers.js';
 import {loadStandard,simulator,extraInputs} from './pair.js';
 import {classroom} from './radio.js';
@@ -21,6 +22,7 @@ export function setupLayouts(native) {
       <button id="palette" hidden>ブロック選択</button>
       <button id="compact" hidden>基板</button>
       <button id="link" hidden></button><button id="usb" title="micro:bit V2 を USB で接続">USB 接続</button>
+      <button id="lab" hidden title="センサ計測とデータ分析">計測</button>
       <dialog id="layouts"><h2>学習画面を選択</h2><div></div>
       <form method="dialog"><button>閉じる</button></form></dialog>
       <dialog id="connection"><h2>micro:bit の接続先</h2>
@@ -467,6 +469,7 @@ export function setupLayouts(native) {
             board = attachMore(vm,device,values=>dots.forEach((dot,i)=>dot.style.opacity=(values[i]||0)/255));
             board.simulate();
             refreshPair=simulator(classroom(vm,device,board,log),dock,pcb,log,showDock);
+            mountLab(vm,device,board);
             $('#link').hidden = false;
             $('#compact').hidden = view !== 3;
             for (const item of document.querySelectorAll('#layouts button')) item.hidden = false;

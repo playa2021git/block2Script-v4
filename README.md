@@ -1,6 +1,22 @@
-# Block2Script V3
+# Block2Script V4
 
-[B2SV3 を開く](https://playa2021git.github.io/block2script-v3/)　[共通 HEX 1.0.3](firmware/B2SV3.hex)　[1台で出力をテスト](examples/outputs.sb3)　[LED と音](examples/io.sb3)　[無線作品](examples/radio.sb3)　[重量作品](examples/scale.sb3)　[開発状況](V3_STATUS.md)
+[B2SV4 を開く](https://playa2021git.github.io/block2Script-v4/)　[共通 HEX 1.0.3](firmware/B2SV3.hex)　[1台で出力をテスト](examples/outputs.sb3)　[LED と音](examples/io.sb3)　[無線作品](examples/radio.sb3)　[重量作品](examples/scale.sb3)　[開発状況](V3_STATUS.md)
+
+[計測画面を直接開く（Pages）](https://playa2021git.github.io/block2Script-v4/?monitor) ・ [V4 の実装・検証状況](V4_STATUS.md) ・ [実機確認手順](docs/V4_CLASS.md)
+
+V3 の [b387a2e](https://github.com/playa2021git/block2script-v3/commit/b387a2e) を履歴ごと継承。既存の共通 HEX 1.0.3 を使い、ブロックを置く前から観察できます。再書き込みは不要です。
+
+## 最初の計測
+
+1. 「計測」を開きます。初期表示は**仮想**です。実機は micro:bit V2 を通信対応 USB ケーブルで接続し「USB 接続」で選び、「USB 実機」の表示を確認します。V3 と同様に接続先の切替は作品を停止します。
+2. 左のセンサ名を選びます。明るさは相対値です。基板を手で覆うとどう変わるでしょうか。実機がなければ「仮想基板を操作」のスライダーを動かします。
+3. 実験名・記録間隔を決めて「記録開始」。光源を変えた瞬間に「目印」を押し、「記録終了」。画面を閉じても同じタブで記録が続きます。端末をスリープさせないでください。
+4. 「分析設定」で基準線や区間、比較したい実験を指定できます。散布図は2項目を選び、横軸を決めます。標本化は元の記録から一定間隔で抽出します。
+5. 「表を見る」で確認し、「表をコピー」→ Google スプレッドシートの A1 で Ctrl＋V。空欄は未取得です。CSV・PNG も保存できます。表は既定で全区間・全記録項目を含みます。
+
+実験はこのブラウザの IndexedDB に自動保存します。作品の SB3 には含めません。共有端末では CSV を保存し、各実験を選んで「記録削除」を使ってください。計測機能は外部にデータを送信しません。
+
+## 継承したプログラミング環境
 
 [Block2Script V2](https://github.com/playa2021git/block2script-v2/tree/ca327db) を継承した中学校技術科向けの実機試験版です。安全が確認できるまで、モータ・ポンプなどの負荷は取り外して試してください。
 
@@ -8,12 +24,12 @@
 
 ## アイコンと基板音楽
 
-[見本の SB3](examples/music.sb3) を V3 で開き、緑の旗を押すと、ハートを表示してド・ミ・ソを鳴らします。半拍休んで音符に変わり、メロディが終わると消灯します。赤い停止ボタンで途中終了できます。USB で接続した micro:bit V2 には共通 HEX 1.0.3 がそのまま使えます。
+[見本の SB3](examples/music.sb3) を V4 で開き、緑の旗を押すと、ハートを表示してド・ミ・ソを鳴らします。半拍休んで音符に変わり、メロディが終わると消灯します。赤い停止ボタンで途中終了できます。USB で接続した micro:bit V2 には共通 HEX 1.0.3 がそのまま使えます。
 
 - 「MicroBit More」→「パターンを表示する」の絵を押すと45種類から選べます。再度開き「自分で描く・手直しする」で1点ずつ変更できます。
 - 「基板音楽」で音名（C3〜C6）または Hz、拍数、休符、音量（0〜100%）を設定できます。120 BPM なら1拍は0.5秒です。「バックグラウンド」を選ぶと演奏中にも次の命令に進みます。基板ごとに単音で、新しい音や休符で前の演奏が終わります。
 - メロディの文字欄を押し、8マスを左から編集します。1マスは半拍で、同じマスの音をもう一度押すと休符になります。音名と休符を空白で区切って最大64音まで入力できます（例 `C4 D4 F#4 - G4`）。「試聴」は端末から鳴ります。「決定」でブロックに反映します。メロディには個別のテンポを指定します（30〜300 BPM）。
-- 基板音楽を使った作品は V3 専用です。アイコンは従来のパターンとして保存されます。
+- 基板音楽を使った作品は V3・V4 用です。アイコンは従来のパターンとして保存されます。
 
 ## まずは仮想基板で
 
@@ -46,7 +62,7 @@ A の LED 面を上にして前後左右に傾けます。3°未満で消灯、3
 
 Stretch3を基盤とした Blocks ⇄ Script 学習環境です。ブロックとBlock2Script Scriptは同じVMを編集します。一般JavaScript実行環境ではありません。
 
-Chromebook検証用：[GitHub Pages](https://playa2021git.github.io/block2script-v3/) ／ [ソース](https://github.com/playa2021git/block2script-v3)
+Chromebook検証用：[GitHub Pages](https://playa2021git.github.io/block2Script-v4/) ／ [ソース](https://github.com/playa2021git/block2Script-v4)
 
 Scratch FoundationおよびMITの公式製品・公認製品ではありません。Scratch、Stretch3などの名称・商標は各権利者に帰属します。上流著作権表示を維持し、初期スプライトは独自のBlock2Botです。
 
@@ -89,11 +105,11 @@ npm test
 npm run build:pages
 ~~~
 
-pages-distは/block2script-v3/配下用。Camera Selectorは取得しません。既存ローカル版はnpm run build:stretch3、npm run build、start.cmdで起動します。
+pages-distは/block2Script-v4/配下用。Camera Selectorは取得しません。既存ローカル版はnpm run build:stretch3、npm run build、start.cmdで起動します。
 
 ## 制限・報告・ライセンス
 
-全opcode/mutation/引数型、独自ブロック、高負荷ループ、40台同時利用、学校フィルタ等は未検証です。[GitHub Issues](https://github.com/playa2021git/block2script-v3/issues)には再現手順、ブラウザー、版を記載し、資格情報や生徒個人情報を投稿しないでください。
+全opcode/mutation/引数型、独自ブロック、高負荷ループ、40台同時利用、学校フィルタ等は未検証です。[GitHub Issues](https://github.com/playa2021git/block2Script-v4/issues)には再現手順、ブラウザー、版を記載し、資格情報や生徒個人情報を投稿しないでください。
 
 既存[LICENSE](LICENSE)（AGPL-3.0）を維持。第三者には各自の条件が適用されます。[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)に出典・固定版・著作権・条件を記載。サイトの使い方から対応ソースとライセンスへアクセスできます。
 

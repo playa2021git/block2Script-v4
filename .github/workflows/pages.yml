@@ -46,6 +46,7 @@ jobs:
           node stretch3-base/classroom.test.mjs
           node stretch3-base/music.test.mjs
           node stretch3-base/usb.test.mjs
+          node stretch3-base/lab.test.mjs
           node stretch3-base/brand.test.mjs
           node stretch3-base/student-editing.test.mjs
           node stretch3-base/pages-smoke.test.mjs

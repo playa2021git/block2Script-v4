@@ -24,6 +24,7 @@ for (const [id,field] of [['ml2scratch','featureExtractor'],['posenet2scratch','
   js=js.replace("ml5.featureExtractor('MobileNet', () => {","ml5.featureExtractor('MobileNet', error => { if(error) return;")
        .replace("this.devices = [{ text: 'default'", "this.featureExtractor.ready.catch(() => "+warn+");\n    this.devices = [{ text: 'default'");
  } else {
+  js=js.replace('if (poses.length > 0 && this.videoEnabled)',"if(this.videoEnabled) this.runtime.emit('B2S_INFERENCE','people',poses.length); if (poses.length > 0 && this.videoEnabled)");
   js=js.replace("this.video.width = 480;","if(!this.video) { "+warn+"; return; } this.video.width = 480;")
        .replace("this.poseNet.on('pose'", "this.poseNet.ready.catch(() => "+warn+");\n          this.poseNet.on('pose'");
  }
@@ -36,6 +37,7 @@ let tm=await readFile(tmPath,'utf8');
 tm=tm.replace("const formatMessage = require('format-message');", "const formatMessage = require('format-message');\nconst ml5 = require('ml5');");
 tm=tm.replace('this.video.srcObject = stream;\n        });',"this.video.srcObject = stream;\n        }).catch(error => log.warn('TM2Scratch camera: ' + error.message));");
 tm=tm.replace(/        let script = document\.createElement\('script'\);[\s\S]*?document\.head\.appendChild\(script\);/, '        // ml5 is bundled locally at the pinned version.');
+tm=tm.replace('this.imageProbableLabels = result.slice();', "this.imageProbableLabels = result.slice(); if(result.length) this.runtime.emit('B2S_INFERENCE','confidence',100*Math.max(...result.map(item=>item.confidence)));");
 await writeFile(tmPath,tm);
 // Official Stretch3 deploy.yml rewrites this endpoint to its CORS-enabled proxy.
 // Patch the source before webpack so local and GitHub Pages builds agree.

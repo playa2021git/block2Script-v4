@@ -1,4 +1,5 @@
 // Web Serial adapter for the pinned Microbit More device. No port opens on load.
+import {Probe} from './lab/sensors.js';
 const signature = [2,2,1,66,50,83,3,1,1,0,3];
 export const firmwareVersion = signature.slice(-3).join('.');
 const checksum = bytes => bytes.reduce((s,x)=>s+x,0)%255;
@@ -40,6 +41,7 @@ function describeOutput([id,detail,lo,hi]) {
     return value ? '音 '+value+' Hz（'+Math.round(detail*100/255)+'%）' : '音を停止';
 }
 class Link {
+    probe=new Probe();
     values=new Map();
     listeners=new Map();
     pending=new Map();
@@ -116,6 +118,8 @@ class Link {
             return;
         }
         if(!this.isConnected()) return;
+        // Isolate optional observers from the serial pump and safety logic.
+        try { this.observe?.(ch,this.probe.decode(ch,bytes),Date.now()); } catch (error) { console.warn(error); }
         if(ch===1 && bytes.length===7) {
             this.lastState=performance.now();
             this.values.set(ch,bytes);
@@ -156,6 +160,7 @@ class Link {
         if(id>=224 && id<=226) this.driven.delete(id-224);
         if(id===241) this.driven.clear();
         try {
+            this.probe.command(data);
             await this.writer.write(packet(data));
             if(!this.closed && outputIds.includes(data[0])) this.output('sent');
         } catch { this.fail(unplug); }

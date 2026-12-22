@@ -1,0 +1,82 @@
+:host {position:fixed;inset:0;z-index:5000;display:flex;flex-direction:column;background:#f1f5fa;color:#19334c;font:14px/1.5 system-ui,"Meiryo",sans-serif;container-type:inline-size}
+:host([hidden]),[hidden],:empty#notice,:empty#warning,:empty#guide{display:none!important}
+:host(.split){left:auto;top:48px;width:42vw;box-shadow:-3px 0 16px #13284533}
+:host(.mini){inset:auto 12px 12px auto;width:min(495px,95vw);height:430px;box-shadow:0 8px 48px #142d5240;resize:both;overflow:auto;border-radius:12px}
+*{box-sizing:border-box}
+button,select,input{color:inherit;font:inherit;max-width:100%;border:1px solid #bdccdc;background:white;padding:6px 10px;border-radius:7px}
+button,select,summary,label:has(input[type=checkbox]){cursor:pointer}
+button{font-weight:600;white-space:nowrap}
+button:hover,select:hover{border-color:#177ab2;background:#e5f5fc}
+button:disabled{opacity:.5;cursor:default}
+input[type=checkbox]{accent-color:#087968;width:16px;height:16px;vertical-align:middle}
+input[type=number]{width:80px}
+label{white-space:nowrap}
+.top,.record,.tools,.section,.heading,.foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.top{background:#122c46;color:white;padding:10px 18px}
+.top strong{font-size:18px;margin-right:10px}
+.top button{background:#214464;border-color:#40617e;font-size:13px}
+.top button:hover{background:#325e85}
+#connectionStatus,#recordStatus{color:#8cf5da;font-weight:700}
+#recordStatus{color:#ffe0ae}
+.record{background:white;padding:12px 20px;border-bottom:1px solid #dce4ed}
+#name,#memo{width:145px}
+.spacer{flex:1}
+.primary,.primary:hover,#stop{background:#bf3b36;color:white;border-color:#ac302b}
+.accent,.accent:hover{background:#067363;color:white;border-color:#096455}
+.workspace{flex:1;display:flex;min-height:0}
+aside{width:252px;padding:14px 14px 32px;background:white;overflow:auto;border-right:1px solid #d7e1ec}
+.section{justify-content:space-between;font-size:16px}
+aside button,.foot button,.heading button{font-size:12px;padding:4px 7px}
+aside details{border-bottom:1px solid #e8eef4;padding:6px 0}
+summary{font-weight:700;padding:4px 0}
+aside label{display:flex;align-items:center;gap:5px;padding:6px 3px;border-radius:6px;white-space:normal;overflow-wrap:anywhere}
+aside label:has(:checked){background:#def6ef;color:#095c50;font-weight:bold}
+aside label span{flex:1;min-width:0}
+aside small{font-variant-numeric:tabular-nums}
+aside p,a,#guide,.foot,#summary{font-size:13px;color:#47627e}
+#sliders input{width:110px}
+#simulation,#activation{margin-top:14px;padding:9px;background:#eff5fd;border-radius:8px}
+#variables{margin-top:10px}
+.main{display:flex;flex-direction:column;flex:1;min-width:0;padding:12px 16px 0}
+.tools{gap:7px 12px;padding:4px 0}
+#history,#compare,#x{max-width:225px}
+#history{font-weight:bold}
+.export,.export select{font-size:13px}
+.export select{padding:3px}
+#summary{margin-left:auto}
+#scroll{overflow:auto;flex:1;padding-bottom:20px}
+#charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:12px}
+article{background:white;border:1px solid #d4dfec;border-radius:13px;box-shadow:0 3px 6px #15314d06;overflow:hidden}
+.heading{padding:10px 14px 0}
+.heading strong{font-size:16px;overflow-wrap:anywhere}
+.heading output{font-size:21px;font-weight:bold;font-variant-numeric:tabular-nums}
+.heading input[type=color]{padding:1px;width:26px;height:26px}
+.heading select{font-size:12px;padding:3px}
+canvas{display:block;width:100%;height:265px;cursor:crosshair}
+article:only-child canvas{height:clamp(285px,46vh,600px)}
+.foot{padding:6px 14px;border-top:1px solid #e5ebf3}
+.stats,article details{font-size:13px;padding:6px 14px;background:#f6f9fc}
+article details{color:#385571}
+#guide,#notice,#warning{background:#fff4d8;padding:7px 12px;margin:5px 0;border-radius:6px}
+#notice{background:#d6f6ec}
+#events{margin-top:12px;overflow-wrap:anywhere}
+#sheet{max-width:92vw;border:none;border-radius:10px;color:inherit}
+.grid{overflow:auto;max-height:65vh}
+table{border-collapse:collapse;white-space:nowrap}
+th,td{padding:6px 10px;border:1px solid #d3dfe9;text-align:right}
+th{background:#e1edf8;position:sticky;top:0}
+@container(max-width:900px){
+ .top,.record,.main{padding:6px 8px;gap:4px}
+ .top svg,.spacer,.top strong{display:none}
+ button,input,select,.top button{padding:4px 6px;font-size:12px}
+ aside{width:180px;padding:6px}
+ #name,#memo{width:95px}
+ .main{overflow:auto}
+ #scroll{overflow:visible}
+ .tools{gap:4px}
+ #history{max-width:155px}
+ #charts{display:block}
+ article{margin-bottom:8px}
+ article canvas,article:only-child canvas{height:240px}
+}
+:host(.mini) aside,:host(.mini) .record,:host(.mini) .tools,:host(.mini) .top svg,:host(.mini) .top strong{display:none!important}
