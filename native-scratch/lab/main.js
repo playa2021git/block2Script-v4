@@ -19,13 +19,14 @@ export function mountLab(vm,device,board){
     const $=id=>root.getElementById(id);
     const selected=new Set(['light']);
     const history=new Map(),cache=new Map(),indicators=new Map();
-    let live,record,review,compare,paused=false,db,mode,latest={},timer,revision=0;
+    let watchLive=false,live,record,review,compare,paused=false,db,mode,latest={},timer,revision=0;
     const current=()=>review||record||live;
+    const active=()=>!host.hidden||!!record;
     const source=()=>modes[board.mode];
     const tell=msg=>{
-        $('notice').textContent=msg;
+        $('labNotice').textContent=msg;
         clearTimeout(timer);
-        timer=setTimeout(()=>$('notice').textContent='',5000);
+        timer=setTimeout(()=>$('labNotice').textContent='',5000);
     };
     const warn=()=>{$('warning').textContent='端末への保存に失敗しました。ページを閉じる前に CSV を保存してください。';};
     function save(trial){
@@ -42,9 +43,11 @@ export function mountLab(vm,device,board){
     }
     function render(){
         if(host.hidden) return;
-        const data=current(), [from,to]=range();
+        const data=watchLive?live:current(), [from,to]=range();
         const keys=[...selected];
-        const rows=data.rows.filter(r=>r.t>=from&&r.t<=to);
+        // Keep live redrawing and median calculation bounded. Review/export use all rows.
+        const tail=data===record && from===0 && to===Infinity && data.rows.length>1500;
+        const rows=tail?data.rows.slice(-1500):data.rows.filter(r=>r.t>=from&&r.t<=to);
         const defs=data.info.defs;
         const numeric=Object.keys(defs);
         const x=$('x'),previous=x.value;
@@ -53,9 +56,11 @@ export function mountLab(vm,device,board){
             x.value=numeric.includes(previous)?previous:numeric[0]||'';
         }
         $('xChoice').hidden=$('type').value!=='散布';
-        $('summary').textContent=data.info.source+' ・ '+rows.length+' 行 / '+round(data.rows.at(-1)?.t??0)+' 秒';
+        $('summary').textContent=(tail?'直近 ':watchLive?'ライブ ・ ':'')+data.info.source+' ・ '+rows.length+' 行 / '+round(data.rows.at(-1)?.t??0)+' 秒';
         $('reset').disabled=!review;
-        $('copy').disabled=$('csv').disabled=$('preview').disabled=!data.rows.length;
+        $('copy').disabled=$('csv').disabled=$('labPreview').disabled=!current().rows.length;
+        $('liveView').hidden=!record;
+        $('liveView').textContent=watchLive?'記録を見る':'ライブを見る';
         const events=data.info.events.filter(e=>e.t>=from&&e.t<=to);
         $('events').textContent=events.slice(-10).map(e=>'◆ '+round(e.t)+' s  '+e.note).join('　');
         graph(keys,rows,data.info,events,compare,from,to,review?null:latest);
@@ -79,6 +84,7 @@ export function mountLab(vm,device,board){
     };
     $('split').onclick=()=>display('split');
     $('mini').onclick=()=>display('mini');
+    $('liveView').onclick=()=>{watchLive=!watchLive;resetRange();render();};
     $('analysis').onclick=()=>{$('advanced').hidden=!$('advanced').hidden;};
     $('connectLab').onclick=()=>document.querySelector('#usb').click();
     $('mic').onclick=()=>{
@@ -89,11 +95,12 @@ export function mountLab(vm,device,board){
         if(board.mode==='sync') device.readCompassHeading();
         tell('基板の表示に従って校正し、向きを変えてください。');
     };
-    function event(note,now=Date.now()){
-        if(!live) return;
+    function event(note,now=Date.now(),gap=false){
+        if(!live||!active()) return;
+        if(gap) live.gap=true;
         live.info.events.push({t:(now-live.info.start)/1000,note});
         if(live.info.events.length>300) live.info.events.shift();
-        if(record&&!paused) record.mark(note,now);
+        if(record&&!paused) record.mark(note,now,gap);
     }
     function change(next){
         mode=next;
@@ -110,6 +117,7 @@ export function mountLab(vm,device,board){
         $('connectLab').textContent=next==='sync'?'USB 設定':'USB 接続';
         $('connectionStatus').textContent=modes[next];
         if(!record&&!review) resetRange();
+        if(next==='lost') tell('通信が切れました。再接続まで欠測になります。');
     }
     function receive(v,at,now){
         if(host.hidden&&!record) return;
@@ -122,7 +130,8 @@ export function mountLab(vm,device,board){
             }else if(v[k]===null) delete latest[k];
         }
         if(Object.keys(sample).length){
-            live.rows.push({t:(now-live.info.start)/1000,v:sample,at});
+            live.rows.push({t:(now-live.info.start)/1000,v:sample,at,gap:live.gap});
+            live.gap=false;
             if(live.rows.length>1500) live.rows.shift();
         }
         if(record&&!paused&&source()===record.info.source){
@@ -133,9 +142,9 @@ export function mountLab(vm,device,board){
             }
         }
     }
-    const variables=observe(vm,device,board,receive,event,change);
+    const variables=observe(vm,device,board,receive,event,change,active);
     function refreshSensors(){
-        const groups=new Map(),open=new Set([...$('sensors').querySelectorAll('details[open]')].map(el=>el.dataset.group));
+        const groups=new Map(),open=new Set([...$('labSensors').querySelectorAll('details[open]')].map(el=>el.dataset.group));
         const vars=variables();
         const keys=new Set([...Object.keys(catalog).filter(k=>!k.startsWith('var:')),...vars,...Object.keys(current().info.defs)]);
         indicators.clear();
@@ -166,7 +175,7 @@ export function mountLab(vm,device,board){
             indicators.set(key,value);
             row.append(check,name,value);group.append(row);
         }
-        $('sensors').replaceChildren(...groups.values());
+        $('labSensors').replaceChildren(...groups.values());
     }
     $('variables').onclick=refreshSensors;
     $('clear').onclick=()=>{selected.clear();refreshSensors();render();};
@@ -207,17 +216,24 @@ export function mountLab(vm,device,board){
     async function choose(){
         const rev=++revision;
         try{
-            const [a,b]=await Promise.all(['history','compare'].map(id=>$(id).value?load($(id).value):null));
+            const a=$('history').value?await load($('history').value):null;
             if(rev!==revision) return;
-            review=a;compare=b;
-            if(review){
+            review=a;compare=null;$('compare').value='';
+            if(review && !record){
                 selected.clear();
                 Object.keys(review.info.defs).forEach(k=>selected.add(k));
             }
             resetRange();refreshSensors();render();
         }catch{tell('この記録を開けませんでした。');}
     }
-    $('history').onchange=$('compare').onchange=choose;
+    $('history').onchange=choose;
+    $('compare').onchange=async()=>{
+        const rev=++revision;
+        try{
+            const other=$('compare').value?await load($('compare').value):null;
+            if(rev===revision){compare=other;render();}
+        }catch{tell('比較の記録を読み込めません。');}
+    };
     $('reset').onclick=async()=>{
         if(!review||!confirm('「'+review.info.name+'」の記録を端末から削除しますか？')) return;
         const target=review;
@@ -256,6 +272,7 @@ export function mountLab(vm,device,board){
     };
     function finish(){
         ++revision;
+        watchLive=false;
         review=record;
         record=null;
         history.set(review.info.id,review.info);
@@ -271,7 +288,7 @@ export function mountLab(vm,device,board){
     document.addEventListener('visibilitychange',()=>{if(document.hidden) save(record);});
     $('all').onclick=()=>{resetRange();render();};
     for(const id of ['left','right','zoom','out']) $(id).onclick=()=>{
-        const [a,b]=range(),last=current().rows.at(-1)?.t||1;
+        const [a,b]=range(),last=(watchLive?live:current()).rows.at(-1)?.t||1;
         const end=Math.min(b,last);
         const span=Math.max(.05,end-a),width=span*({zoom:.5,out:2}[id]||1);
         const center=(a+end)/2+span*({left:-.3,right:.3}[id]||0);
@@ -279,20 +296,20 @@ export function mountLab(vm,device,board){
         $('from').value=round(start);$('to').value=round(Math.min(last,start+width));render();
     };
     root.addEventListener('change',render);
-    function grid(){
+    function grid(limit=Infinity){
         const {info,rows}=current();
         const keys=Object.keys(info.defs).filter(k=>$('columns').value==='all'||selected.has(k));
         const [a,b]=$('limited').checked?range():[0,Infinity];
-        return table(info,rows.filter(r=>r.t>=a&&r.t<=b),keys,$('details').checked,a,b);
+        return table(info,rows.filter(r=>r.t>=a&&r.t<=b),keys,$('details').checked,a,b,limit);
     }
     $('copy').onclick=async()=>{
         try{await navigator.clipboard.writeText(serialize(grid()));tell('コピーしました。スプレッドシートで Ctrl＋V を押してください。');}
         catch{tell('コピーできません。クリップボードを許可するか CSV 保存を使ってください。');}
     };
     $('csv').onclick=()=>download(new Blob(['\ufeff',serialize(grid(),',')],{type:'text/csv;charset=utf-8'}),current().info.name+'.csv');
-    $('preview').onclick=()=>{
+    $('labPreview').onclick=()=>{
         const table=document.createElement('table');
-        grid().slice(0,101).forEach((row,i)=>{
+        grid(100).forEach((row,i)=>{
             const tr=table.insertRow();
             for(const value of row){
                 const cell=document.createElement(i?'td':'th');
@@ -304,6 +321,10 @@ export function mountLab(vm,device,board){
     };
     $('closeTable').onclick=()=>$('sheet').close();
     setInterval(()=>{
+        if(record){
+            const status=(paused?'Ⅱ ':'● ')+modes[mode]+' 計測';
+            if(launcher.textContent!==status) launcher.textContent=status;
+        }
         if(host.hidden) return;
         $('recordStatus').textContent=record?(paused?'Ⅱ 一時停止':mode==='sync'||mode==='virtual'?'● 記録中':'受信待ち')+' ・ '+record.rows.length+' 行':
             review?'記録済み':'ライブ ・ 未記録';

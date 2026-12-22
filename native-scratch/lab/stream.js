@@ -1,6 +1,6 @@
 import {virtual,catalog} from './sensors.js';
 
-export function observe(vm,device,board,onRow,onEvent,onMode){
+export function observe(vm,device,board,onRow,onEvent,onMode,active){
     const rt=vm.runtime;
     let link,mode,outputs={},lastScale;
     let pending={},times={},ai={},variables=new Map(),lastFrame=0;
@@ -34,15 +34,16 @@ export function observe(vm,device,board,onRow,onEvent,onMode){
             if(values[key]!==outputs[key]) event(catalog[key].name+' '+(values[key]==null?'解除':+values[key].toFixed(2)+catalog[key].unit));
         }
         outputs=Object.fromEntries(Object.entries(values).filter(([key])=>/^(out|servo)\d+$/.test(key)));
+        if(lastFrame && now-lastFrame>1000) onEvent('取得の中断',now,true);
         const stamp=times;
         pending={};times={};lastFrame=now;
         onRow(values,stamp,now);
     }
     function receive(ch,v,now){
-        if(board.mode!=='sync'||device._ble!==link) return;
-        if(ch===50 && lastScale!==(v.weight!=null)){
+        if(!active()||board.mode!=='sync'||device._ble!==link) return;
+        if(ch===50 && 'weight' in v && lastScale!==(v.weight!=null)){
             lastScale=v.weight!=null;
-            event('重量センサ '+(lastScale?'接続':'未接続'));
+            onEvent('重量センサ '+(lastScale?'接続':'未接続'),now,!lastScale);
         }
         // Preserve repeated asynchronous packets (e.g. multiple radio arrivals).
         if(Object.keys(v).some(k=>k in pending)) flush({...pending,...link.probe.outputs},now);
@@ -55,15 +56,20 @@ export function observe(vm,device,board,onRow,onEvent,onMode){
             if(link) link.observe=null;
             mode=board.mode;
             link=device._ble;
-            pending={};times={};outputs={};ai={};lastScale=undefined;
+            pending={};times={};outputs={};ai={};lastScale=undefined;lastFrame=0;
             if(mode==='sync' && link) link.observe=receive;
             onMode(mode);
         }
+        if(!active()){pending={};times={};ai={};return;}
         const now=Date.now();
         if(mode==='virtual') flush(virtual(board,device,rt.b2s),now);
         if(mode==='sync' && now-lastFrame>160 && Object.keys(pending).length)
             flush({...pending,...link.probe.outputs},now);
     }
+    board.onModeChange=next=>{
+        if(next===board.mode) poll();
+        else onEvent(next==='lost'?'接続切れ':'接続先変更',Date.now(),true);
+    };
     setInterval(poll,100);
     poll();
     return listVariables;

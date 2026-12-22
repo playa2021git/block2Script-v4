@@ -38,6 +38,7 @@ try{
     await el('name').fill('=Danger');
     await click('start');
     await page.waitForFunction(()=>lab('recordStatus').textContent.includes('記録中'));
+    await lab.locator('#simulation summary').click();
     await el('sim-light').evaluate(e=>{e.value=0;e.dispatchEvent(new Event('input'));});
     await el('memo').fill('+123');await click('mark');
     await click('pause');await page.waitForTimeout(450);
@@ -55,9 +56,9 @@ try{
     await click('analysis');await el('threshold').fill('20');await click('zoom');await el('limited').check();
     await el('columns').selectOption('selected');await lab.locator('input[value="temp"]').uncheck();
     assert.doesNotMatch(await copy(),/温度/);
-    await click('preview');assert.ok(await lab.locator('tr').count()>1);await click('closeTable');
+    await click('labPreview');assert.ok(await lab.locator('tr').count()>1);await click('closeTable');
     await lab.getByText('画像コピー',{exact:true}).click();
-    await page.waitForFunction(()=>lab('notice').textContent.includes('画像をコピーしました'));
+    await page.waitForFunction(()=>lab('labNotice').textContent.includes('画像をコピーしました'));
     const download=page.waitForEvent('download');await click('csv');
     assert.match(await readFile(await (await download).path(),'utf8'),/経過時間/);
     await click('split');await click('split');

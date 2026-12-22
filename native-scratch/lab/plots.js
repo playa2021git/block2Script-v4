@@ -43,7 +43,7 @@ export function plots(root,$,tell){
         if(!keys.length) warnings.push('左から調べたいセンサを選んでください。');
         if(scatter && (!x||!keys.some(k=>k!==x))) warnings.push('散布図には2項目を選択し、横軸を指定してください。');
         if(!multiple&&(overlay||compare||step)) warnings.push('重ね合わせ・比較には折れ線、階段、散布図を選んでください。');
-        if(overlay&&new Set(keys.map(k=>def(k).unit)).size>1) warnings.push('単位の違う項目は別々のグラフに表示します。');
+        if(overlay&&multiple&&keys.length>1&&(!def(keys[0]).unit||new Set(keys.map(k=>def(k).unit)).size>1)) warnings.push('単位が違う、または単位のない項目は別々に表示します。');
         if(type==='分布'&&keys.some(k=>def(k).range?.[1]===1)) warnings.push('ON・OFF の時刻は階段グラフで調べられます。');
         if(to<from) warnings.push('終了秒を開始秒以上にしてください。');
         const groups=new Map();

@@ -16,25 +16,25 @@
 </div>
 <div class="workspace">
   <aside>
-    <div class="section"><b>センサを選ぶ</b><button id="clear">選択解除</button></div>
-    <div id="sensors"></div>
-    <button id="variables">変数一覧を更新</button>
-    <details id="simulation" open><summary>仮想基板を操作</summary><div id="sliders"></div></details>
+    <details id="simulation"><summary>仮想基板を操作 ▾</summary><div id="sliders"></div></details>
     <div id="activation" hidden>
       <b>USB 接続中の追加設定</b>
       <p>作品と共有し、再接続でリセット。方位の校正中は基板表示が変わります。</p>
       <button id="mic">マイクを有効化</button><button id="compass">方位を有効化</button>
     </div>
+    <div class="section"><b>センサを選ぶ</b><button id="clear">選択解除</button></div>
+    <div id="labSensors"></div>
+    <button id="variables">変数一覧を更新</button>
     <p>通常は最短 80 ms、重量 250 ms、無線集計は約 500 ms。仮想は約 100 ms。描画は約 250 ms。空欄は更新なし。短い変化は見逃すことがあります。</p>
     <a target="_blank" rel="noopener" href="https://github.com/playa2021git/block2Script-v4">Block2Script V4 ・ ソース / AGPL</a>
   </aside>
   <section class="main">
     <div class="tools">
-      <select id="history" aria-label="表示する実験"><option value="">ライブ</option></select>
+      <button hidden id="liveView">ライブを見る</button><select id="history" aria-label="表示する実験"><option value="">ライブ</option></select>
       <select id="type" aria-label="グラフの種類"><option value="線">折れ線</option><option value="散布">散布図</option><option value="分布">ヒストグラム</option><option>棒</option><option>面</option><option>階段</option><option>数値</option><option>メーター</option></select>
       <label id="xChoice" hidden>横軸 <select id="x"></select></label>
       <label><input type="checkbox" id="overlay">重ねる</label>
-      <button id="analysis">分析設定 ▾</button><button id="preview">表を見る</button>
+      <button id="analysis">分析設定 ▾</button><button id="labPreview">表を見る</button>
       <div class="spacer"></div><button id="reset">記録削除</button>
     </div>
     <div class="tools" id="advanced" hidden>
@@ -51,7 +51,7 @@
       <label><input id="details" type="checkbox">時刻・実験名・目印</label>
       <span id="summary"></span>
     </div>
-    <div id="notice" role="status"></div>
+    <div id="labNotice" role="status"></div>
     <div id="scroll"><div id="guide"></div><div id="charts"></div><div id="events"></div></div>
     <div id="warning" role="alert"></div>
   </section>

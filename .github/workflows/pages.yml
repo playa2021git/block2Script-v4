@@ -42,6 +42,7 @@ jobs:
         env:
           BLOCK2SCRIPT_TEST_URL: http://127.0.0.1:5175/block2Script-v4/
         run: |
+          trap 'echo "::error::Failed browser command $BASH_COMMAND"' ERR
           node scripts/serve-pages.mjs &
           node stretch3-base/classroom.test.mjs
           node stretch3-base/music.test.mjs

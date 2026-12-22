@@ -67,11 +67,11 @@ export function series(rows,k,x='',step=0){
     return result;
 }
 
-export function table(info,rows,keys,details,from,to){
+export function table(info,rows,keys,details,from,to,limit=Infinity){
     const header=['経過時間（秒）',...keys.map(k=>label(k,info.defs)),'取得元'];
     if(details) header.push('実験名','時刻（UTC）','目印',...keys.map(k=>label(k,info.defs)+' 受信時刻（UTC）'));
     const items=details?[...rows,...info.events.filter(e=>e.t>=from&&e.t<=to)].sort((a,b)=>a.t-b.t):rows;
-    return [header,...items.map(r=>{
+    return [header,...items.slice(0,limit).map(r=>{
         const cells=[round(r.t),...keys.map(k=>r.v?.[k]??''),info.source];
         if(details) cells.push(info.name,new Date(info.start+r.t*1000).toISOString(),r.note||'',
             ...keys.map(k=>r.at?.[k]!=null?new Date(r.at[k]).toISOString():''));

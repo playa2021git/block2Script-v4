@@ -112,6 +112,7 @@ export function attachMore(vm, device, paint) {
     }
     board.pins = device.gpio || [0,1,2,8,12,13,14,15,16];
     board.signal = signal;
+    board.peekSignal = pin=>signals.get(pin);
     board.high = pin=>!!device.readDigitalLevel(pin);
     board.setInput = (pin,value)=>{
         if (!virtual()) return;
@@ -195,6 +196,8 @@ export function attachMore(vm, device, paint) {
         clearInputEvents();
         signals.clear();
         board.mode = mode;
+        // Notify after the transport transition. A quick reconnect can fit between polls.
+        if (board.onModeChange) queueMicrotask(() => board.onModeChange(mode));
         vm.runtime.b2s?.reset();
         board.setShield(false);
         board.ports.forEach((_,pin)=>board.selectPart(pin,'auto'));

@@ -105,11 +105,11 @@ export function virtual(board,device,unit) {
         v['m'+k]=device.readMagneticForce(k);
     }
     for(const p of pins){
-        const s=board.signal(p);
+        const s=board.peekSignal(p) || {};
         if(s.angle!=null) v['servo'+p]=s.angle;
         else if(s.level!=null) v['out'+p]=s.level;
         else {
-            v['din'+p]=Number(board.high(p));
+            if(s.input!=null || s.pull || board.ports[p]?.part==='pir') v['din'+p]=Number(board.high(p));
             if(p<3) v['touch'+p]=Number(board.pressed.has('P'+p));
             if(board.ports[p]?.part==='soil') v['adc'+p]=board.ports[p].value;
         }

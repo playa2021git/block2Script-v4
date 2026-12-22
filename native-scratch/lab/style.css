@@ -1,5 +1,5 @@
 :host {position:fixed;inset:0;z-index:5000;display:flex;flex-direction:column;background:#f1f5fa;color:#19334c;font:14px/1.5 system-ui,"Meiryo",sans-serif;container-type:inline-size}
-:host([hidden]),[hidden],:empty#notice,:empty#warning,:empty#guide{display:none!important}
+:host([hidden]),[hidden],:empty#labNotice,:empty#warning,:empty#guide{display:none!important}
 :host(.split){left:auto;top:48px;width:42vw;box-shadow:-3px 0 16px #13284533}
 :host(.mini){inset:auto 12px 12px auto;width:min(495px,95vw);height:430px;box-shadow:0 8px 48px #142d5240;resize:both;overflow:auto;border-radius:12px}
 *{box-sizing:border-box}
@@ -35,7 +35,7 @@ aside label span{flex:1;min-width:0}
 aside small{font-variant-numeric:tabular-nums}
 aside p,a,#guide,.foot,#summary{font-size:13px;color:#47627e}
 #sliders input{width:110px}
-#simulation,#activation{margin-top:14px;padding:9px;background:#eff5fd;border-radius:8px}
+#simulation,#activation{margin-bottom:12px;padding:9px;background:#eff5fd;border-radius:8px}
 #variables{margin-top:10px}
 .main{display:flex;flex-direction:column;flex:1;min-width:0;padding:12px 16px 0}
 .tools{gap:7px 12px;padding:4px 0}
@@ -57,8 +57,8 @@ article:only-child canvas{height:clamp(285px,46vh,600px)}
 .foot{padding:6px 14px;border-top:1px solid #e5ebf3}
 .stats,article details{font-size:13px;padding:6px 14px;background:#f6f9fc}
 article details{color:#385571}
-#guide,#notice,#warning{background:#fff4d8;padding:7px 12px;margin:5px 0;border-radius:6px}
-#notice{background:#d6f6ec}
+#guide,#labNotice,#warning{background:#fff4d8;padding:7px 12px;margin:5px 0;border-radius:6px}
+#labNotice{background:#d6f6ec}
 #events{margin-top:12px;overflow-wrap:anywhere}
 #sheet{max-width:92vw;border:none;border-radius:10px;color:inherit}
 .grid{overflow:auto;max-height:65vh}

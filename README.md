@@ -1,6 +1,6 @@
 # Block2Script V4
 
-[B2SV4 を開く](https://playa2021git.github.io/block2Script-v4/)　[共通 HEX 1.0.3](firmware/B2SV3.hex)　[1台で出力をテスト](examples/outputs.sb3)　[LED と音](examples/io.sb3)　[無線作品](examples/radio.sb3)　[重量作品](examples/scale.sb3)　[開発状況](V3_STATUS.md)
+[B2SV4 を開く](https://playa2021git.github.io/block2Script-v4/)　[共通 HEX 1.0.3](firmware/B2SV3.hex)　[1台で出力をテスト](examples/outputs.sb3)　[LED と音](examples/io.sb3)　[無線作品](examples/radio.sb3)　[重量作品](examples/scale.sb3)　[V3 の開発記録](V3_STATUS.md)
 
 [計測画面を直接開く（Pages）](https://playa2021git.github.io/block2Script-v4/?monitor) ・ [V4 の実装・検証状況](V4_STATUS.md) ・ [実機確認手順](docs/V4_CLASS.md)
 
@@ -54,7 +54,7 @@ A の LED 面を上にして前後左右に傾けます。3°未満で消灯、3
 [無線の実機試験](docs/V3_HARDWARE.md)では旧版の両方の基板を 1.0.3 に更新し、共通 HEX の基板を各 PC に1台ずつ接続します。仮想2台の表示に戻すには「USB 設定」→「仮想のみ」を選びます。両端末で緑の旗を押したら「無線待受中」とグループ番号を確認してください。赤い停止で受信処理が止まります。緑の旗で実行し、役割やグループは作品で指定します。近距離無線に個人情報を流さないでください。
 
 
-自動保存と画面設定はV3専用です。旧版からは作品を.sb3で保存し、V3で開いてください。[操作と制約](docs/LEARNING_LAYOUTS.md)
+自動保存と画面設定はV4専用です。旧版からは作品を.sb3で保存し、V4で開いてください。[操作と制約](docs/LEARNING_LAYOUTS.md)
 
 独自の変更はAGPL-3.0-onlyで提供します。[第三者の表記](THIRD_PARTY_NOTICES.md)も参照してください。MicrosoftおよびMicro:bit Educational Foundationの公認製品ではありません。
 
@@ -89,13 +89,13 @@ V2 における2026-10-05の利用者によるChromebook実機検証では、翻
 
 ## ブラウザー権限と通信
 
-空の作品の起動だけでは機器権限を要求しません。カメラ拡張の追加・その拡張を含む作品の読込・ビデオ入ブロックでカメラを要求する場合があります。マイク認識は開始ブロック、V3 の micro:bit は USB 接続時に Web Serial の許可を求めます。授業前診断はAPI等の基本確認で、実機やサービス到達性の保証ではありません。学校管理ポリシーで禁止された機能は利用できません。
+空の作品の起動だけでは機器権限を要求しません。カメラ拡張の追加・その拡張を含む作品の読込・ビデオ入ブロックでカメラを要求する場合があります。マイク認識は開始ブロック、V4 の micro:bit は USB 接続時に Web Serial の許可を求めます。授業前診断はAPI等の基本確認で、実機やサービス到達性の保証ではありません。学校管理ポリシーで禁止された機能は利用できません。
 
 [通信依存](docs/NETWORK_DEPENDENCIES.md)と[Chromebook検証表](docs/CHROMEBOOK_TEST.md)を確認してください。
 
 ## 再現ビルド
 
-Node.js 22（22.12以降）、npm、tar。固定版はルート/build-supportのlockfileとscripts/upstream-lock.jsonで管理。GUIは既存lockfileと同じ旧peer依存解決（--legacy-peer-deps）を使用し、依存の全面更新は行いません。
+Node.js 22（22.12以降）、npm 10、tar。固定版はルート/build-supportのlockfileとscripts/upstream-lock.jsonで管理。GUIは既存lockfileと同じ旧peer依存解決（--legacy-peer-deps）を使用し、依存の全面更新は行いません。
 
 ~~~sh
 npm ci --legacy-peer-deps

@@ -309,7 +309,7 @@ export function setupLayouts(native) {
         ` + ([3,5].includes(id) ? '[class*="gui_stage-and-target-wrapper_"]{display:none!important}' :
             [4,8].includes(id) ? '[class*="gui_editor-wrapper_"]{display:none!important}' : '');
         requestAnimationFrame(()=>frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('resize')));
-        try { localStorage.setItem('b2s.v3.view',id); } catch {}
+        try { localStorage.setItem('b2s.v4.view',id); } catch {}
     }
     names.forEach((name,index)=>{
         const button = document.createElement('button');
@@ -449,7 +449,7 @@ export function setupLayouts(native) {
     const dots = [...dock.querySelectorAll('i')];
     const labels = {idle:'○ 未接続',virtual:'🔵 仮想のみ',connecting:'🟡 同期確認中',sync:'🟢 実機同期中',lost:'🔴 接続切れ'};
     let saved = 1;
-    try { saved = Number(localStorage.getItem('b2s.v3.view')) || 1; } catch {}
+    try { saved = Number(localStorage.getItem('b2s.v4.view')) || 1; } catch {}
     layout([1,2,3,4].includes(saved) ? saved : 1);
     let targets;
     function refreshBoard() {
