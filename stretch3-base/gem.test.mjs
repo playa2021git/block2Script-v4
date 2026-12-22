@@ -9,7 +9,7 @@ const context=await browser.newContext({locale:'ja-JP'});
 await mockCamera(context);
 const page=await context.newPage();
 await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
-await page.goto(process.env.BLOCK2SCRIPT_TEST_URL || 'http://127.0.0.1:5175/block2script-v3/');
+await page.goto(process.env.BLOCK2SCRIPT_TEST_URL || 'http://127.0.0.1:5175/block2Script-v4/');
 await page.waitForFunction(()=>document.querySelector('#target')?.textContent.includes('Block2Bot'));
 const builtin=new Set();
 for(const id of ['default','all']){

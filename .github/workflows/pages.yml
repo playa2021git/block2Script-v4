@@ -1,4 +1,4 @@
-name: Block2Script V3 classroom build
+name: Block2Script V4 classroom build
 on:
   push:
     branches: [main]
@@ -40,7 +40,7 @@ jobs:
       - run: ./stretch3-base/qa/node_modules/.bin/playwright install --with-deps chromium
       - name: Pages subpath smoke test
         env:
-          BLOCK2SCRIPT_TEST_URL: http://127.0.0.1:5175/block2script-v3/
+          BLOCK2SCRIPT_TEST_URL: http://127.0.0.1:5175/block2Script-v4/
         run: |
           node scripts/serve-pages.mjs &
           node stretch3-base/classroom.test.mjs
@@ -78,7 +78,7 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
-      - name: Check live V3 site, app, firmware and examples
+      - name: Check live V4 site, app, firmware and examples
         env:
           SITE: ${{ steps.deployment.outputs.page_url }}
         run: |

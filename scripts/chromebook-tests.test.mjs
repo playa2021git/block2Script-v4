@@ -3,7 +3,7 @@ import {mkdir, writeFile} from 'node:fs/promises';
 import {chromium} from '../stretch3-base/qa/node_modules/playwright/index.mjs';
 import {loadNative} from '../tests/browser-native-ui.mjs';
 
-const publicURL = 'https://playa2021git.github.io/block2script-v3/';
+const publicURL = 'https://playa2021git.github.io/block2Script-v4/';
 const url = process.env.BLOCK2SCRIPT_TEST_URL || publicURL;
 const browser = await chromium.launch({
     executablePath: process.env.BLOCK2SCRIPT_BROWSER ||

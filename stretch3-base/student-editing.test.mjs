@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {after, before, beforeEach, afterEach, test} from 'node:test';
 import {chromium} from './qa/node_modules/playwright/index.mjs';
 
-const url = process.env.BLOCK2SCRIPT_TEST_URL || 'http://127.0.0.1:5175/block2script-v3/';
+const url = process.env.BLOCK2SCRIPT_TEST_URL || 'http://127.0.0.1:5175/block2Script-v4/';
 let browser, page, editor;
 before(async () => {
     browser = await chromium.launch({executablePath: process.env.BLOCK2SCRIPT_BROWSER});

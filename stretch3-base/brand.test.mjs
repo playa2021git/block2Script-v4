@@ -7,20 +7,20 @@ const context=await browser.newContext({viewport:{width:1600,height:1000},locale
 await mockCamera(context);
 const page=await context.newPage(),errors=[];
 page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack);});
-const url=process.env.BLOCK2SCRIPT_TEST_URL||'http://127.0.0.1:5175/block2script-v3/';
+const url=process.env.BLOCK2SCRIPT_TEST_URL||'http://127.0.0.1:5175/block2Script-v4/';
 await mkdir('docs/permission-assets',{recursive:true});
 try{
  await page.goto(url);
  await page.waitForFunction(()=>document.querySelector('#target')?.textContent.includes('Block2Bot'),null,{timeout:120000});
  assert.match(await page.title(),/^Block2Script/);
- assert.equal(await page.locator('header .brand').innerText(),'Block2Script V3');
+ assert.equal(await page.locator('header .brand').innerText(),'Block2Script V4');
  assert.ok(await page.locator('#independent').isVisible());
  const frame=page.frameLocator('#scratch-frame');
  const logo=frame.locator('#logo_img');
- assert.equal(await logo.getAttribute('alt'),'Block2Script V3');
+ assert.equal(await logo.getAttribute('alt'),'Block2Script V4');
  assert.match(await logo.getAttribute('src'),/B2S/);
  const head=await page.evaluate(()=>{const d=document.querySelector('#scratch-frame').contentDocument;return {title:d.title,icon:d.querySelector('link[rel="shortcut icon"]').href,parentIcon:document.querySelector('link[rel="icon"]').href,manifest:document.querySelector('link[rel="manifest"]')?.href};});
- assert.equal(head.title,'Block2Script V3');assert.match(head.icon,/B2S/);assert.ok(head.parentIcon.startsWith('data:image/svg+xml,'));assert.equal(head.manifest,undefined);
+ assert.equal(head.title,'Block2Script V4');assert.match(head.icon,/B2S/);assert.ok(head.parentIcon.startsWith('data:image/svg+xml,'));assert.equal(head.manifest,undefined);
  await page.locator('#independent').click();assert.match(await page.locator('#help-dialog').innerText(),/not affiliated with or endorsed by/);await page.locator('#close-help').click();
  await page.screenshot({path:'docs/permission-assets/01-overview.png'});
  await frame.locator('[aria-label="Choose a Sprite"]').first().click();

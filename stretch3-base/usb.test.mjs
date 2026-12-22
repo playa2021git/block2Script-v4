@@ -12,7 +12,7 @@ async function station() {
     const p=await context.newPage();
     p.setDefaultTimeout(15000);
     p.on('pageerror',err=>{errors.push(err.message);console.error(err.message)});
-    await p.goto(process.env.BLOCK2SCRIPT_TEST_URL||'http://127.0.0.1:5175/block2script-v3/');
+    await p.goto(process.env.BLOCK2SCRIPT_TEST_URL||'http://127.0.0.1:5175/block2Script-v4/');
     await p.waitForSelector('#link');
     await p.evaluate(([model,src])=>{
         const create=new Function('return '+model)();

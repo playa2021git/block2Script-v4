@@ -1,5 +1,5 @@
 export class RecoveryStore {
- constructor({name='block2script-v3-recovery',limit=10}={}){this.name=name;this.limit=limit;this.connection=null;}
+ constructor({name='block2Script-v4-recovery',limit=10}={}){this.name=name;this.limit=limit;this.connection=null;}
  async open(){
   if(!this.connection)this.connection=new Promise((resolve,reject)=>{
    const request=indexedDB.open(this.name,1);
