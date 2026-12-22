@@ -100,3 +100,16 @@ jobs:
             sleep 10
           done
           exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix stretch3-base/qa
+      - run: ./stretch3-base/qa/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify published editor and monitor in Chromium
+        env:
+          BLOCK2SCRIPT_TEST_URL: ${{ steps.deployment.outputs.page_url }}
+        run: node stretch3-base/live-pages.test.mjs
