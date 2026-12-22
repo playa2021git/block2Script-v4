@@ -60,7 +60,10 @@ article details{color:#385571}
 #guide,#labNotice,#warning{background:#fff4d8;padding:7px 12px;margin:5px 0;border-radius:6px}
 #labNotice{background:#d6f6ec}
 #events{margin-top:12px;overflow-wrap:anywhere}
-#sheet{max-width:92vw;border:none;border-radius:10px;color:inherit}
+#weightTools{background:#e0f3ef;border-radius:8px;padding:5px 10px;font-size:13px;margin:3px 0}
+#weightTools button{padding:4px 8px}
+#zeroDialog::backdrop{background:#122c4666}
+#zeroDialog,#sheet{max-width:92vw;border:none;border-radius:10px;color:inherit}
 .grid{overflow:auto;max-height:65vh}
 table{border-collapse:collapse;white-space:nowrap}
 th,td{padding:6px 10px;border:1px solid #d3dfe9;text-align:right}

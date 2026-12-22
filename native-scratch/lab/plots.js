@@ -1,8 +1,9 @@
 import {catalog} from './sensors.js';
-import {series,round,stats,label} from './data.js';
+import {referenced,series,round,stats,label} from './data.js';
 import {draw} from './plot.js';
 
 const colors=['#1866c4','#047c66','#b44419','#8545b0','#a31f58'];
+const reference=(k,info)=>k==='weight'&&Number.isFinite(info.zeroGrams)?'［基準 '+info.zeroGrams+' g］':'';
 export function download(blob,name){
     const a=document.createElement('a');
     a.href=URL.createObjectURL(blob);a.download=name;a.click();
@@ -65,24 +66,24 @@ export function plots(root,$,tell){
             get('details span').textContent=group.map(k=>def(k).hint).join('　');
             const lines=[],results=[];
             for(const k of group){
-                const name=def(k).name;
-                const points=series(rows,k,x);
+                const name=def(k).name+reference(k,info);
+                const points=series(rows,k,x,0,info);
                 const item=latest?.[k];
-                const value=latest?(item&&Date.now()-item.now<1000?item.value:null):points.at(-1)?.y;
+                const value=latest?(item&&Date.now()-item.now<1000?referenced(item.value,k,info):null):points.at(-1)?.y;
                 results.push(name+' '+stats(points));
                 if(k===key) get('output').textContent=(latest?'現在 ':'末尾 ')+round(value)+' '+d.unit;
                 lines.push({name,points,...styles.get(k)});
-                if(step&&multiple) lines.push({name:name+' / '+step+' s',points:series(rows,k,x,step),color:'#c03b70',dash:true});
+                if(step&&multiple) lines.push({name:name+' / '+step+' s',points:series(rows,k,x,step,info),color:'#c03b70',dash:true});
                 if(compare&&multiple){
-                    const other=series(compare.rows.filter(r=>r.t>=from&&r.t<=to),k,x);
+                    const other=series(compare.rows.filter(r=>r.t>=from&&r.t<=to),k,x,0,compare.info);
                     if(!other.length) warnings.push('比較先に '+name+' の対応データがありません。');
-                    else lines.push({name:compare.info.name+'（'+compare.info.source+'） '+name,points:other,dash:true,color:'#a55510'});
+                    else lines.push({name:compare.info.name+'（'+compare.info.source+'） '+def(k).name+reference(k,compare.info),points:other,dash:true,color:'#a55510'});
                 }
             }
             get('.stats').textContent=results.join(' ｜ ');
             const num=id=>Number.isFinite($(id).valueAsNumber)?$(id).valueAsNumber:undefined;
-            draw(canvas,lines,{type,events,threshold:num('threshold'),min:num('low'),max:num('high'),
-                source:info.source+' ・ '+info.name,xLabel:x?label(x,info.defs):'経過時間（秒）',unit:d.unit,range:d.range});
+            draw(canvas,lines,{type,events,timeRange:Number($('timeWindow').value)>0?[from,to]:null,threshold:num('threshold'),min:num('low'),max:num('high'),
+                source:info.source+' ・ '+info.name,xLabel:x?label(x,info.defs)+reference(x,info):'経過時間（秒）',unit:d.unit,range:d.range});
         }
         $('guide').textContent=warnings.join('　');
     };

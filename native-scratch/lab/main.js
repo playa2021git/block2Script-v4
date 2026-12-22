@@ -1,7 +1,7 @@
 import markup from './view.html?raw';
 import css from './style.css?inline';
 import {catalog} from './sensors.js';
-import {Trial,archive,label,round,table,serialize} from './data.js';
+import {recentRange,referenced,Trial,archive,label,round,table,serialize} from './data.js';
 import {observe} from './stream.js';
 import {plots,download} from './plots.js';
 
@@ -36,14 +36,41 @@ export function mountLab(vm,device,board){
     }
     const load=id=>cache.get(id)||db.load(history.get(id));
     const graph=plots(root,$,tell);
-    const range=()=>[$('from').valueAsNumber||0,Number.isFinite($('to').valueAsNumber)?$('to').valueAsNumber:Infinity];
+    const displayed=()=>watchLive?live:current();
+    function range(data=displayed()){
+        const seconds=Number($('timeWindow').value);
+        if(seconds>0) return recentRange(data.rows,seconds);
+        // Live and recorded rows have different time origins. Align a manual
+        // selection with the recording when exporting from the live view.
+        const offset=(displayed().info.start-data.info.start)/1000;
+        const until=$('to').valueAsNumber;
+        return [Math.max(0,($('from').valueAsNumber||0)+offset),Number.isFinite(until)?until+offset:Infinity];
+    }
     function resetRange(){
+        if($('timeWindow').value==='manual') $('timeWindow').value='0';
         $('from').value=$('to').value='';
         $('limited').checked=false;
     }
+    $('timeWindow').onchange=()=>{
+        $('from').value=$('to').value='';
+    };
+    function manualRange(){
+        $('timeWindow').value=$('from').value||$('to').value?'manual':'0';
+    }
+    $('from').onchange=$('to').onchange=manualRange;
+    $('fromNow').onclick=()=>{
+        const data=displayed();
+        $('from').value=Math.max(0,Date.now()-data.info.start)/1000;
+        $('to').value='';
+        manualRange();
+        tell('今からの変化を表示します。「全体」で元に戻せます。');
+        render();
+    };
     function render(){
         if(host.hidden) return;
-        const data=watchLive?live:current(), [from,to]=range();
+        const data=displayed(), [from,to]=range();
+        $('fromNow').disabled=!!review||!!(record&&paused&&!watchLive);
+        updateWeight();
         const keys=[...selected];
         // Keep live redrawing and median calculation bounded. Review/export use all rows.
         const tail=data===record && from===0 && to===Infinity && data.rows.length>1500;
@@ -56,7 +83,8 @@ export function mountLab(vm,device,board){
             x.value=numeric.includes(previous)?previous:numeric[0]||'';
         }
         $('xChoice').hidden=$('type').value!=='散布';
-        $('summary').textContent=(tail?'直近 ':watchLive?'ライブ ・ ':'')+data.info.source+' ・ '+rows.length+' 行 / '+round(data.rows.at(-1)?.t??0)+' 秒';
+        const span=Number.isFinite(to)||from>0?round(from)+' 〜 '+round(Number.isFinite(to)?to:Math.max(from,data.rows.at(-1)?.t??0)):round(data.rows.at(-1)?.t??0);
+        $('summary').textContent=(tail?'直近 ':watchLive?'ライブ ・ ':'')+data.info.source+' ・ '+rows.length+' 行 / '+span+' 秒';
         $('reset').disabled=!review;
         $('copy').disabled=$('csv').disabled=$('labPreview').disabled=!current().rows.length;
         $('liveView').hidden=!record;
@@ -117,6 +145,9 @@ export function mountLab(vm,device,board){
         $('connectLab').textContent=next==='sync'?'USB 設定':'USB 接続';
         $('connectionStatus').textContent=modes[next];
         if(!record&&!review) resetRange();
+        // Keep the same reference throughout a recording, even across a brief USB outage.
+        if(record) live.info.zeroGrams=record.info.zeroGrams;
+        if($('zeroDialog').open) $('zeroDialog').close();
         if(next==='lost') tell('通信が切れました。再接続まで欠測になります。');
     }
     function receive(v,at,now){
@@ -124,7 +155,7 @@ export function mountLab(vm,device,board){
         const sample={};
         for(const k of selected){
             if(Number.isFinite(v[k])){
-                latest[k]={value:v[k],now};
+                latest[k]={value:v[k],now:at[k]??now};
                 sample[k]=v[k];
                 live.info.defs[k]??=catalog[k];
             }else if(v[k]===null) delete latest[k];
@@ -254,17 +285,19 @@ export function mountLab(vm,device,board){
         launcher.textContent=record?(paused?'Ⅱ 計測':'● 計測'):'計測';
         lists();render();
     }
-    $('start').onclick=()=>{
+    function start(){
         if(!selected.size) return tell('左からセンサを選んでください。');
         if(!['sync','virtual'].includes(board.mode)) return tell('接続を確認してください。');
         ++revision;
         review=compare=null;
         const name=$('name').value.trim()||'実験 '+(history.size+1);
         record=new Trial(name,source(),1000*Number($('interval').value));
+        record.info.zeroGrams=live.info.zeroGrams;
         paused=false;
         resetRange();
         updateControls();
-    };
+    }
+    $('start').onclick=start;
     $('pause').onclick=()=>{
         paused=!paused;
         record.mark(paused?'一時停止':'再開',Date.now(),true);
@@ -281,25 +314,85 @@ export function mountLab(vm,device,board){
         updateControls();refreshSensors();
     }
     $('stop').onclick=finish;
+
+    // The zero reference belongs only to the lab. Never issue a tare command
+    // or change what Scratch, a running control loop or the board receives.
+    function rawWeight(){
+        const item=latest.weight;
+        if(!item || Date.now()-item.now>=1000 || !vm.runtime.b2s.scaleConnected()) return null;
+        return item.value;
+    }
+    function updateWeight(){
+        $('weightTools').hidden=!selected.has('weight');
+        if($('weightTools').hidden) return;
+        const raw=rawWeight(),zero=live.info.zeroGrams;
+        $('rawWeight').textContent=source()+' 入力 '+round(raw)+' g'+
+            (Number.isFinite(zero)?' ／ 0 g 基準 '+zero+' g':'');
+        $('zeroWeight').disabled=raw==null;
+        $('zeroWeight').textContent=record?'0 g に合わせて再記録':review?'0 g に合わせてライブへ':'0 g に合わせる';
+        $('undoZero').hidden=!Number.isFinite(zero);
+        if($('zeroDialog').open){
+            $('zeroReading').textContent='現在の入力 '+round(raw)+' g';
+            $('confirmZero').disabled=!clearReference && raw==null;
+        }
+    }
+    function applyZero(clear){
+        const raw=rawWeight();
+        if(!clear && raw==null) return tell('重量センサの次の値を待ってください。');
+        const restart=!!record;
+        if(restart) finish();
+        ++revision;
+        review=compare=null;
+        live.info.zeroGrams=clear?undefined:raw;
+        resetRange();
+        if(restart) start();
+        else {
+            // Hide older live samples without deleting them or editing saved trials.
+            if($('timeWindow').value==='0'){
+                $('from').value=Math.max(0,(Date.now()-live.info.start)/1000);
+                manualRange();
+            }
+            lists();render();
+        }
+        tell((clear?'補正を解除しました。':raw+' g を 0 g に合わせました。')+
+            (restart?'前の記録を保存し、新しい記録を開始しました。':''));
+    }
+    let clearReference=false;
+    function requestZero(clear){
+        if(!record) return applyZero(clear);
+        clearReference=clear;
+        $('zeroTitle').textContent=clear?'補正を解除して測り直しますか？':'0 g に合わせて測り直しますか？';
+        $('zeroHint').textContent=clear?'次の記録では入力値をそのまま使います。':
+            'はかりに何も載せず、または空の容器だけを載せて、値が安定したら押してください。';
+        $('zeroDialog').showModal();
+        updateWeight();
+    }
+    $('zeroWeight').onclick=()=>requestZero(false);
+    $('undoZero').onclick=()=>requestZero(true);
+    $('cancelZero').onclick=()=>$('zeroDialog').close();
+    $('confirmZero').onclick=()=>{
+        $('zeroDialog').close();
+        if(record) applyZero(clearReference);
+    };
     $('mark').onclick=()=>{event($('memo').value.trim()||'目印');$('memo').value='';render();};
     $('memo').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing) $('mark').click();};
     setInterval(()=>save(record),2000);
     window.addEventListener('pagehide',()=>save(record));
     document.addEventListener('visibilitychange',()=>{if(document.hidden) save(record);});
-    $('all').onclick=()=>{resetRange();render();};
+    $('all').onclick=()=>{$('timeWindow').value='0';resetRange();render();};
     for(const id of ['left','right','zoom','out']) $(id).onclick=()=>{
         const [a,b]=range(),last=(watchLive?live:current()).rows.at(-1)?.t||1;
         const end=Math.min(b,last);
         const span=Math.max(.05,end-a),width=span*({zoom:.5,out:2}[id]||1);
         const center=(a+end)/2+span*({left:-.3,right:.3}[id]||0);
         const start=Math.max(0,Math.min(last-width,center-width/2));
-        $('from').value=round(start);$('to').value=round(Math.min(last,start+width));render();
+        $('from').value=round(start);$('to').value=round(Math.min(last,start+width));manualRange();render();
     };
     root.addEventListener('change',render);
     function grid(limit=Infinity){
         const {info,rows}=current();
         const keys=Object.keys(info.defs).filter(k=>$('columns').value==='all'||selected.has(k));
-        const [a,b]=$('limited').checked?range():[0,Infinity];
+        const [a,b]=$('limited').checked?range(current()):[0,Infinity];
         return table(info,rows.filter(r=>r.t>=a&&r.t<=b),keys,$('details').checked,a,b,limit);
     }
     $('copy').onclick=async()=>{
@@ -332,10 +425,10 @@ export function mountLab(vm,device,board){
         $('compass').disabled=!!device._ble?.probe?.compass;
         for(const [k,el] of indicators){
             const item=latest[k];
-            const text=selected.has(k)?(item&&Date.now()-item.now<1000?round(item.value)+catalog[k].unit:'—'):'';
+            const text=selected.has(k)?(item&&Date.now()-item.now<1000?round(referenced(item.value,k,live.info))+catalog[k].unit:'—'):'';
             if(el.textContent!==text) el.textContent=text;
         }
-        if(!review) render();
+        if(!review) render();else updateWeight();
     },250);
     new ResizeObserver(render).observe(host);
     updateControls();

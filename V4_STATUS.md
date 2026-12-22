@@ -2,6 +2,13 @@
 
 2026-12-22（ビルド環境 UTC）。V3 main [b387a2e](https://github.com/playa2021git/block2script-v3/commit/b387a2e) の60コミットをマージ。V3 には書き込んでいません。V3 の AGPL-3.0-only と第三者表示を継承し、空の V4 の元の MIT 表示は LICENSE.initial-MIT に保存しました。
 
+## 実機フィードバックと追加変更
+
+- 利用者提供の画面で USB 実機の音量・重量の同時記録と加速度 X の記録を確認。提供されたシートには傾きと加速度 X の数値・欠測を含む162行がありました。これらは旧表示での報告です。
+- 表示範囲の自動追従と「ここから表示」を追加。指定時間のグラフ・統計と全件の記録を分離しました。
+- 計測画面専用の重量補正を追加。生の値と実験ごとの基準を分けて保存し、グラフ・統計・表には差を使用します。補正し直す場合は、記録中の実験を保存してから別実験を開始します。記録中の短い再接続では基準を維持します。別のはかりに交換した場合や作品側で風袋引きした場合は再度合わせてください。
+- 模擬 USB で −31 g → 0 g、80 g → 111 g、Scratch の読み値 80 g、基板への風袋引き命令なし、旧記録の保持を確認。追加機能の実機試験は未実施です。
+
 ## 設計と変更
 
 - [V3_STATUS.md](V3_STATUS.md)、[プロトコル](firmware/PROTOCOL.md)、main.ts、端子保護と無線の経緯から、USB 受信の分岐、記録と分析、回帰試験の順で実装しました。layout から独立した Shadow DOM を表示します。計測 URL は同じ VM の上で開き、旗やブロックは不要です。別タブを開くと別の VM になります。
@@ -15,13 +22,13 @@
 ## ローカルでの検証
 
 - Node 24、ルートと firmware は npm 10 で ci。PXT 9.1.3 再ビルドと元の HEX、Pages 出力の SHA-256 はすべて `e4ca5be8e067ccac6bd42b1d7a2e4db38f70879eacd12f4b32542acec420bc88`。ライセンス検査は852パッケージ、未解決ゼロ。
-- `npm test` 54件と `node --test tests/more.test.js tests/music.test.js` 4件が成功。10万行の生成・標本化・ピーク保持・ヒストグラム集計は合成データ試験で、実時間の耐久試験ではありません。
+- `npm test` 56件と `node --test tests/more.test.js tests/music.test.js` 4件が成功。10万行の生成・標本化・ピーク保持・ヒストグラム集計は合成データ試験で、実時間の耐久試験ではありません。
 - V3 由来の Pages ブラウザ試験14本がローカルで成功。計測画面の ID が既存の確認画面と重複したため分離し、student-editing の全7件を再確認しました。SB3、Script、復旧、カメラ模擬、無線2台、重量、音楽、出力、停止・通信断を含みます。素材のサムネイル取得はネットワーク制約あり。
 - 新規 lab.test.mjs は Chromium 1366×768、空の作品、複数グラフ、表示変更、記録中の旗と停止、区間と項目、TSV、画像コピー、CSV、復元、模擬 USB での出力保護と再接続を検査。素早い再接続で切断の目印を取りこぼしたため、接続変更通知を追加し再試験しました。
 - 再現は README と .github/workflows/pages.yml を参照。模擬 USB は firmware でビルド後の radio.ts を使用。Pages 用にビルドし、`node scripts/serve-pages.mjs` と別端末で `node stretch3-base/lab.test.mjs` を実行します。Playwright は stretch3-base/qa に npm ci で導入します。
 
 ## 未確認・今後の課題
 
-[Actions](https://github.com/playa2021git/block2Script-v4/actions) の deploy と公開先の revision.txt を確認してから [実機確認表](docs/V4_CLASS.md) を使ってください。Pages には Settings → Pages → GitHub Actions の有効化が必要です。実機、学校の管理端末、Google スプレッドシートへの貼り付け、AI モデルの実推論と多人数同時利用は未検証です。
+[Actions](https://github.com/playa2021git/block2Script-v4/actions) の deploy と公開先の revision.txt を確認してから [実機確認表](docs/V4_CLASS.md) を使ってください。Pages には Settings → Pages → GitHub Actions の有効化が必要です。開発環境での実機試験、学校の管理端末、Google スプレッドシートへの貼り付け、AI モデルの実推論と多人数同時利用は未検証です。
 
 リアルタイム AI は既存の TM2Scratch 画像認識の最高確率と PoseNet の人数のみです。監視だけではカメラやモデルを起動しません。変数は数値のみで作品変更後は一覧を更新してください。比較は同じ項目 ID に限定。小窓は同じページ内です。長時間の実測評価、大規模出力の分割、授業での操作性評価が今後の課題です。

@@ -32,6 +32,12 @@
     <div class="tools">
       <button hidden id="liveView">ライブを見る</button><select id="history" aria-label="表示する実験"><option value="">ライブ</option></select>
       <select id="type" aria-label="グラフの種類"><option value="線">折れ線</option><option value="散布">散布図</option><option value="分布">ヒストグラム</option><option>棒</option><option>面</option><option>階段</option><option>数値</option><option>メーター</option></select>
+      <label>表示範囲 <select id="timeWindow">
+        <option value="0">全体</option><option value="5">直近5秒</option><option value="10">直近10秒</option>
+        <option value="30">直近30秒</option><option value="60">直近1分</option><option value="120">直近2分</option>
+        <option value="manual" hidden>指定区間</option>
+      </select></label>
+      <button id="fromNow" title="記録を消さずに、今からのグラフを表示">ここから表示</button>
       <label id="xChoice" hidden>横軸 <select id="x"></select></label>
       <label><input type="checkbox" id="overlay">重ねる</label>
       <button id="analysis">分析設定 ▾</button><button id="labPreview">表を見る</button>
@@ -51,9 +57,23 @@
       <label><input id="details" type="checkbox">時刻・実験名・目印</label>
       <span id="summary"></span>
     </div>
+    <div class="tools" id="weightTools" hidden>
+      <b>重量</b><span id="rawWeight"></span>
+      <button class="accent" id="zeroWeight">0 g に合わせる</button>
+      <button id="undoZero" hidden>補正解除</button>
+      <span>計測画面のみ。作品・実機の値は変わりません。</span>
+    </div>
     <div id="labNotice" role="status"></div>
     <div id="scroll"><div id="guide"></div><div id="charts"></div><div id="events"></div></div>
     <div id="warning" role="alert"></div>
   </section>
 </div>
 <dialog id="sheet"><div class="tools"><b>表のプレビュー（先頭100行）</b><button id="closeTable">閉じる</button></div><div class="grid"></div></dialog>
+
+<dialog id="zeroDialog">
+  <h3 id="zeroTitle"></h3>
+  <p>今までの記録を保存し、新しい実験の記録を開始します。</p>
+  <p id="zeroHint"></p><p><b id="zeroReading"></b></p>
+  <div class="tools"><button id="cancelZero">キャンセル</button>
+    <button class="accent" id="confirmZero">保存して再記録</button></div>
+</dialog>

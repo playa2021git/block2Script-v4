@@ -100,6 +100,36 @@ try{
     assert.match(usb,/接続切れ/);
     assert.match(usb,/\t51\t22\t/);assert.match(usb,/\t315\t/);assert.match(usb,/\t50\tUSB/);
     assert.doesNotMatch(usb,/仮想/);
+    // The lab must not send command 176 or change the weight used by Scratch.
+    await click('clear');
+    await lab.locator('input[value="weight"]').evaluate(e=>{e.closest('details').open=true;});
+    await check('weight');
+    await page.evaluate(()=>hw.load=-31);
+    await page.waitForFunction(()=>lab('rawWeight').textContent.includes('入力 -31 g'));
+    await click('start');
+    await lab.locator('.stats').filter({hasText:'最小 -31'}).waitFor();
+    await click('zeroWeight');await click('cancelZero');
+    assert.equal(await el('history').isDisabled(),true);
+    await click('zeroWeight');await click('confirmZero');
+    await lab.locator('.stats').filter({hasText:'最小 0'}).waitFor();
+    await page.evaluate(()=>hw.load=80);
+    await lab.locator('.stats').filter({hasText:/最小 0.*最大 111/}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>[vm.runtime.b2s.weight(),hw.frames.some(b=>b[5]===176)]),[80,false]);
+    await click('fromNow');
+    await lab.locator('.stats').filter({hasText:'最小 111'}).waitFor();
+    const corrected=await copy();
+    assert.match(corrected,/基準 -31 g/);
+    assert.match(corrected,/\t0\tUSB/);
+    assert.match(corrected,/\t111\tUSB/);
+    await el('timeWindow').selectOption('0');
+    await lab.locator('.stats').filter({hasText:/最小 0.*最大 111/}).waitFor();
+    await click('stop');
+    await el('history').selectOption({index:2});
+    await lab.locator('.stats').filter({hasText:'最小 -31'}).waitFor();
+    await el('history').selectOption({index:1});
+    await lab.locator('.stats').filter({hasText:/最小 0.*最大 111/}).waitFor();
+    await click('undoZero');
+    await lab.locator('.heading output').filter({hasText:'現在 80 g'}).waitFor();
     assert.deepEqual(errors,[]);
     console.log('Passive USB, PWM, safe stop, drop and reconnect passed.');
 }finally{await browser.close();}

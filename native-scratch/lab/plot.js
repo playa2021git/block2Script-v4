@@ -66,6 +66,7 @@ export function draw(canvas,lines,options){
         ctx.textAlign='center';ctx.fillText(scatter?'同じ行に両方の値が必要です':'更新待ち ・ センサの条件を確認',w/2,h/2);return;
     }
     if(hist){xmin-=lines[0].points[0].width/2;xmax+=lines[0].points[0].width/2;}
+    if(!hist && !scatter && options.timeRange) [xmin,xmax]=options.timeRange;
     if(xmin===xmax){xmin-=.5;xmax+=.5;}
     if(bar||type==='面'){min=Math.min(0,min);max=Math.max(0,max);}
     if(!hist && threshold!=null){min=Math.min(min,threshold);max=Math.max(max,threshold);}

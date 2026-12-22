@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Probe} from '../native-scratch/lab/sensors.js';
-import {Trial,stats,table,serialize,series} from '../native-scratch/lab/data.js';
+import {Trial,stats,table,serialize,series,recentRange} from '../native-scratch/lab/data.js';
 import {histogram,thin} from '../native-scratch/lab/plot.js';
 
 test('firmware frame units, unavailable inputs and output modes',()=>{
@@ -51,4 +51,29 @@ test('100,000 readings preserve peaks and raw rows under display reduction and r
     assert.equal(histogram(a).reduce((s,p)=>s+p.y,0),100000);
     assert.equal(series(t.rows,'light','',1).length,8000);
     assert.equal(t.rows[257].v.light,255);
+});
+
+test('a moving time window preserves all rows and includes its lower edge',()=>{
+    const rows=[0,5,15].map(t=>({t}));
+    assert.deepEqual(recentRange([],10),[0,0]);
+    assert.deepEqual(recentRange(rows,10),[5,15]);
+    rows.push({t:20});
+    assert.deepEqual(recentRange(rows,10),[10,20]);
+    assert.deepEqual(recentRange(rows,30),[0,20]);
+    assert.equal(rows.length,4);
+});
+
+test('weight correction is local to one trial, including scatter axes and exported values',()=>{
+    const t=new Trial('差分','USB 実機',0,0);
+    for(const [i,v] of [-31,80,undefined,0].entries())
+        t.sample({weight:v,temp:21},{},['temp','weight'],100*i);
+    const raw=structuredClone(t.rows);
+    t.info.zeroGrams=-31;
+    assert.deepEqual(series(t.rows,'weight','',0,t.info).map(p=>p.y),[0,111,31]);
+    assert.deepEqual(series(t.rows,'temp','weight',0,t.info).map(p=>p.x),[0,111,31]);
+    const grid=table(t.info,t.rows,['temp','weight'],false,0,1);
+    assert.match(grid[0][2],/基準 -31 g/);
+    assert.deepEqual(grid.slice(1).map(r=>r[2]),[0,111,'',31]);
+    assert.deepEqual(t.rows,raw);
+    assert.deepEqual(series(t.rows,'weight').map(p=>p.y),[-31,80,0]);
 });
