@@ -1,0 +1,14 @@
+scratch.script({x:20,y:20},()=>{
+  scratch.microbitMore_whenButtonEvent({NAME:"A",EVENT:"DOWN"});
+  scratch.microbitMore_setAnalogOut({PIN:"0",LEVEL:0});
+});
+scratch.script({x:20,y:160},()=>{
+  scratch.microbitMore_whenButtonEvent({NAME:"B",EVENT:"DOWN"});
+  scratch.microbitMore_setAnalogOut({PIN:"0",LEVEL:100});
+});
+scratch.script({x:20,y:300},()=>{
+  scratch.microbitMore_whenTouchEvent({NAME:"LOGO",EVENT:"DOWN"});
+  scratch.microbitMore_playTone({FREQ:440,VOL:25});
+  scratch.control_wait({DURATION:0.5});
+  scratch.microbitMore_stopTone({});
+});

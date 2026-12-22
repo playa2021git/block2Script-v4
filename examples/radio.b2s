@@ -1,0 +1,14 @@
+scratch.script({x:20,y:20},()=>{
+  scratch.event_whenflagclicked({});
+  scratch.b2sradio_setGroup({GROUP:1});
+  scratch.b2sradio_setPower({POWER:6});
+});
+scratch.script({x:20,y:170},()=>{
+  scratch.microbitMore_whenButtonEvent({NAME:"A",EVENT:"DOWN"});
+  scratch.b2sradio_sendNumber({VALUE:42});
+});
+scratch.script({x:20,y:300},()=>{
+  scratch.b2sradio_whenNumber({});
+  scratch.looks_say({MESSAGE:scratch.b2sradio_number({})});
+  scratch.microbitMore_displayMatrix({MATRIX:"0101011111111110111000100"});
+});

@@ -1,0 +1,100 @@
+name: Block2Script V3 classroom build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: firmware/package-lock.json
+      - name: Rebuild and compare the shared microbit V2 HEX
+        working-directory: firmware
+        run: |
+          npm ci --legacy-peer-deps --ignore-scripts --no-audit
+          npm run build
+          git diff --exit-code -- B2SV3.hex
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm run setup:upstream
+      - run: npm run setup:gui
+      - run: npm test
+      - run: node --test tests/more.test.js tests/music.test.js
+      - run: npm run build:pages
+      - run: npm ci --prefix stretch3-base/qa
+      - run: ./stretch3-base/qa/node_modules/.bin/playwright install --with-deps chromium
+      - name: Pages subpath smoke test
+        env:
+          BLOCK2SCRIPT_TEST_URL: http://127.0.0.1:5175/block2script-v3/
+        run: |
+          node scripts/serve-pages.mjs &
+          node stretch3-base/classroom.test.mjs
+          node stretch3-base/music.test.mjs
+          node stretch3-base/usb.test.mjs
+          node stretch3-base/brand.test.mjs
+          node stretch3-base/student-editing.test.mjs
+          node stretch3-base/pages-smoke.test.mjs
+          node stretch3-base/layout.test.mjs
+          node stretch3-base/long-script.test.mjs
+          node stretch3-base/correspondence.test.mjs
+          node stretch3-base/chromebook-priority-a.test.mjs
+          node stretch3-base/recovery.test.mjs
+          node stretch3-base/standard-extensions.test.mjs
+          node stretch3-base/auto-variables.test.mjs
+          node stretch3-base/auto-variable-safety.test.mjs
+      - name: Record release and download checksums
+        working-directory: pages-dist
+        run: |
+          echo "$GITHUB_SHA" > revision.txt
+          test "$(find . -iname '*.hex' | wc -l)" -eq 1
+          sha256sum index.html assets/index-*.js assets/index-*.css stretch3-dist/lib.min.js firmware/B2SV3.hex examples/*.sb3 > SHA256SUMS
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages-dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Check live V3 site, app, firmware and examples
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -eu
+          for attempt in {1..18}; do
+            if curl -fsSL "${SITE%/}/revision.txt?ref=$GITHUB_SHA" | grep -Fxq "$GITHUB_SHA"; then
+              curl -fsSL "${SITE%/}/SHA256SUMS?ref=$GITHUB_SHA" -o sums
+              while read -r sha path; do
+                curl -fsSL "${SITE%/}/$path?ref=$GITHUB_SHA" -o file
+                echo "$sha  file" | sha256sum --check
+                echo "Verified $path"
+              done < sums
+              grep -q 'firmware/B2SV3.hex' sums
+              for example in io outputs radio scale music; do grep -Fq "examples/$example.sb3" sums; done
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1

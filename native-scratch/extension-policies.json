@@ -1,0 +1,123 @@
+[
+  {
+    "id": "speech2scratch",
+    "name": "Speech2Scratch",
+    "permissions": [
+      "microphone"
+    ],
+    "network": "認識サービスはブラウザー依存。通信先はブラウザーの設定を確認。",
+    "externalSave": "認識結果・マイク音声は作品データとして自動保存されません。",
+    "compatibility": "利用機能を授業端末で実行して確認してください。"
+  },
+  {
+    "id": "tm2scratch",
+    "name": "TM2Scratch",
+    "permissions": [
+      "camera",
+      "microphone"
+    ],
+    "network": "ブロックに設定したモデルURLとその関連ファイル。",
+    "externalSave": "モデルURLは保存。モデル本体は別途保存。",
+    "compatibility": "カメラを使う拡張は同じ入力映像を共有します。Camera Selectorの変更は他のカメラ拡張にも影響します。"
+  },
+  {
+    "id": "ml2scratch",
+    "name": "ML2Scratch",
+    "permissions": [
+      "camera"
+    ],
+    "network": "学習・推論ライブラリはローカル同梱。利用モデルの取得通信は授業前に確認。",
+    "externalSave": "学習データは拡張の保存機能で別途保存。",
+    "compatibility": "カメラを使う拡張は同じ入力映像を共有します。Camera Selectorの変更は他のカメラ拡張にも影響します。"
+  },
+  {
+    "id": "posenet2scratch",
+    "name": "PoseNet2Scratch",
+    "permissions": [
+      "camera"
+    ],
+    "network": "モデル取得通信は授業前に確認。",
+    "externalSave": "認識中の映像・姿勢結果は自動保存されません。",
+    "compatibility": "カメラを使う拡張は同じ入力映像を共有します。Camera Selectorの変更は他のカメラ拡張にも影響します。"
+  },
+  {
+    "id": "cameraselector",
+    "name": "Camera Selector",
+    "permissions": [
+      "camera"
+    ],
+    "network": "カメラ列挙・選択は端末内。他のカメラ拡張の通信は別途確認。",
+    "externalSave": "選択ブロックのカメラ名は保存。別端末では再選択が必要。",
+    "compatibility": "カメラを使う拡張は同じ入力映像を共有します。Camera Selectorの変更は他のカメラ拡張にも影響します。"
+  },
+  {
+    "id": "microbitMore",
+    "name": "micro:bit More",
+    "permissions": [
+      "serial"
+    ],
+    "network": "V3 専用 HEX と USB データケーブルで接続。",
+    "externalSave": "実機状態・ファームウェアは.sb3には保存されません。",
+    "compatibility": "仮想基板または Web Serial 対応ブラウザーで使用。"
+  },
+  {
+    "id": "b2sradio",
+    "name": "無線",
+    "permissions": [
+      "serial"
+    ],
+    "network": "同一グループ内の近距離無線。暗号化なし。",
+    "externalSave": "命令を保存。受信内容は保存しません。",
+    "compatibility": "V3 専用。グループ 0～255、出力 0～7。数値、文字列（UTF-8 19バイト以内）、名前付き数値（名前8バイト以内）。受信イベントの下で受信値と電波強度を読みます。"
+  },
+  {
+    "id": "b2smusic",
+    "name": "基板音楽",
+    "permissions": ["serial"],
+    "network": "仮想基板の音声または USB 接続した micro:bit V2 の内蔵スピーカーを使用。",
+    "externalSave": "音名、拍数、メロディを作品に保存。",
+    "compatibility": "V3 専用。テンポ 30～300 BPM。メロディは半拍ずつ、C4 D4 E4 F4 G4 A4 B4 C5 と休符 - を空白で区切る。"
+  },
+  {
+    "id": "b2sscale",
+    "name": "重量センサ",
+    "permissions": [
+      "serial"
+    ],
+    "network": "Grove Shield の I²C に接続した Mini Scales。",
+    "externalSave": "命令を保存。重量は保存しません。",
+    "compatibility": "V3 専用。g 単位の整数。未接続時は 0 を返すため、接続判定を先に使います。"
+  },
+  {
+    "id": "pen",
+    "name": "ペン",
+    "permissions": [],
+    "network": "ペン命令自身は外部通信を行いません。",
+    "externalSave": "ブロックは保存。実行で描いたペンの描画は作品の背景には保存されません。",
+    "compatibility": "利用機能を授業端末で実行して確認してください。"
+  },
+  {
+    "id": "music",
+    "name": "音楽",
+    "permissions": [],
+    "network": "命令の実行に使う音源の取得は環境で確認。",
+    "externalSave": "音符・楽器・テンポのブロックは保存。演奏結果の録音は含まれません。",
+    "compatibility": "利用機能を授業端末で実行して確認してください。"
+  },
+  {
+    "id": "text2speech",
+    "name": "音声合成",
+    "permissions": [],
+    "network": "https://synthesis-service.scratch.mit.edu",
+    "externalSave": "文章・声・言語のブロックは保存。生成音声は.sb3には含まれません。",
+    "compatibility": "利用機能を授業端末で実行して確認してください。"
+  },
+  {
+    "id": "translate",
+    "name": "翻訳",
+    "permissions": [],
+    "network": "https://scratch-translate-proxy.junya-119.workers.dev/",
+    "externalSave": "原文・言語のブロックは保存。外部サービスの翻訳結果は自動保存されません。",
+    "compatibility": "利用機能を授業端末で実行して確認してください。"
+  }
+]

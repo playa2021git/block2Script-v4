@@ -1,0 +1,13 @@
+scratch.script({x:20,y:20},()=>{
+  scratch.event_whenflagclicked({});
+  scratch.b2smusic_setVolume({LEVEL:50});
+  scratch.b2smusic_setTempo({BPM:120});
+  scratch.microbitMore_displayMatrix({MATRIX:"0101011111111110111000100"});
+  scratch.b2smusic_playNote({NOTE:"C4",BEATS:"1/2",MODE:"wait"});
+  scratch.b2smusic_playNote({NOTE:"E4",BEATS:"1/2",MODE:"wait"});
+  scratch.b2smusic_playNote({NOTE:"G4",BEATS:"1",MODE:"wait"});
+  scratch.b2smusic_rest({BEATS:"1/2"});
+  scratch.microbitMore_displayMatrix({MATRIX:"0011100101001001110011100"});
+  scratch.b2smusic_melody({SONG:"C4 D4 E4 G4 C5 G4 E4 -",BPM:120,MODE:"wait"});
+  scratch.microbitMore_displayClear({});
+});
